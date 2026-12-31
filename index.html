@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>Xem Phim</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<style>
+  :root {
+    --bg: #000;
+    --surface: #1a1c1e;
+    --surface-2: #26292c;
+    --line: #2c2f33;
+    --text: #f2f2f2;
+    --text-2: #9a9da2;
+    --salmon: #ffb4a8;
+    --salmon-ink: #4a0c10;
+    --cyan: #7fd3e6;
+    --nav-h: 64px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { min-height: 100vh; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; }
+  img { display: block; max-width: 100%; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Top bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px;
+    background: rgba(0,0,0,.85); backdrop-filter: blur(10px);
+  }
+  .topbar h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; flex: 1; }
+  .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
+  .icon-btn:active { background: var(--surface); }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; background: var(--salmon);
+    color: var(--salmon-ink); display: grid; place-items: center; font-weight: 700; font-size: 15px;
+  }
+
+  .section { padding: 8px 0 4px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; margin: 18px 0 12px; }
+  .section-head h2 { margin: 0; font-size: 22px; font-weight: 600; }
+  .link { color: var(--cyan); font-size: 15px; }
+
+  /* Hero carousel */
+  .carousel {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: 0 16px; scrollbar-width: none;
+  }
+  .carousel::-webkit-scrollbar { display: none; }
+  .carousel > * { scroll-snap-align: start; flex: 0 0 auto; }
+  .hero-card { width: 72vw; max-width: 300px; aspect-ratio: 2/3; border-radius: 18px; overflow: hidden; position: relative; background: var(--surface); }
+  .hero-card img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-card .shade {
+    position: absolute; inset: auto 0 0 0; padding: 40px 14px 14px;
+    background: linear-gradient(transparent, rgba(0,0,0,.8));
+  }
+  .hero-card .shade b { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; }
+
+  /* Poster grid */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 16px; }
+  .poster {
+    position: relative; aspect-ratio: 2/3; border-radius: 16px; overflow: hidden; background: var(--surface);
+  }
+  .poster img { width: 100%; height: 100%; object-fit: cover; }
+  .poster .shade {
+    position: absolute; inset: auto 0 0 0; padding: 30px 10px 10px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    font-size: 14px; font-weight: 500; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .poster:active { opacity: .8; }
+  .ep-badge {
+    position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
+    padding: 3px 7px; border-radius: 8px; background: rgba(0,0,0,.7); color: var(--cyan);
+  }
+
+  .more { display: block; margin: 18px auto 0; padding: 12px 22px; border-radius: 999px; background: var(--surface); font-size: 15px; }
+
+  /* Search */
+  .searchbar { margin: 0 16px 12px; position: relative; }
+  .searchbar input {
+    width: 100%; height: 44px; border-radius: 12px; border: 0; outline: none;
+    background: var(--surface); padding: 0 14px 0 42px; font-size: 16px;
+  }
+  .searchbar input::placeholder { color: var(--text-2); }
+  .searchbar svg { position: absolute; left: 13px; top: 11px; color: var(--text-2); }
+
+  .status { color: var(--text-2); text-align: center; padding: 48px 16px; font-size: 15px; }
+  .error { margin: 16px; padding: 14px; border-radius: 12px; background: #2a1414; color: #ff9a8a; font-size: 14px; }
+
+  /* Detail */
+  .d-top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; padding: calc(env(safe-area-inset-top,0px) + 8px) 12px 0; }
+  .d-top .icon-btn { background: rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+  .backdrop { position: absolute; top: 0; left: 0; right: 0; height: 420px; overflow: hidden; z-index: 0; }
+  .backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) brightness(.45); transform: scale(1.2); }
+  .backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #000); }
+  .detail-wrap { position: relative; z-index: 1; }
+
+  .player { position: relative; margin: 0 0 16px; width: 100%; aspect-ratio: 16/9; background: #000; }
+  .player video, .player iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .player .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font-size: 14px; }
+
+  .d-head { display: flex; gap: 16px; padding: 56px 16px 0; }
+  .d-head .cover { width: 130px; flex: 0 0 130px; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .d-head .cover img { width: 100%; height: 100%; object-fit: cover; }
+  .d-info { min-width: 0; padding-top: 4px; }
+  .d-info h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .d-info .sub { color: var(--text-2); font-size: 13px; margin-bottom: 10px; }
+  .pill { display: inline-block; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); margin: 0 6px 6px 0; }
+  .d-info .status-line { font-size: 14px; color: var(--text); }
+
+  .actions { display: flex; gap: 10px; padding: 18px 16px 0; }
+  .btn-main {
+    flex: 1; height: 50px; border-radius: 999px; background: var(--salmon); color: var(--salmon-ink);
+    font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-main:disabled { opacity: .5; }
+  .btn-round {
+    height: 50px; min-width: 50px; padding: 0 16px; border-radius: 999px; background: var(--surface);
+    display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px;
+  }
+  .btn-round.on { color: var(--salmon); }
+  .btn-round.on svg { fill: var(--salmon); }
+
+  .tabs { display: flex; gap: 26px; padding: 22px 16px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 0 0 12px; font-size: 16px; color: var(--text-2); position: relative; }
+  .tabs button.on { color: var(--text); font-weight: 600; }
+  .tabs button.on::after { content: ""; position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%); width: 28px; height: 3px; border-radius: 3px; background: var(--salmon); }
+
+  .panel { padding: 16px 0 0; }
+  .panel[hidden] { display: none; }
+  .ep-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 10px; font-size: 16px; font-weight: 600; }
+  .ep-head small { font-weight: 400; color: var(--text-2); font-size: 13px; }
+  .servers { display: flex; gap: 8px; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
+  .servers::-webkit-scrollbar { display: none; }
+  .chip-btn { flex: 0 0 auto; padding: 7px 14px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--text-2); }
+  .chip-btn.on { background: var(--cyan); color: #04262e; font-weight: 600; }
+  .eps { display: flex; gap: 10px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
+  .eps::-webkit-scrollbar { display: none; }
+  .ep {
+    flex: 0 0 auto; min-width: 84px; height: 56px; padding: 0 14px; border-radius: 12px;
+    background: var(--surface); font-size: 15px; font-weight: 500; border: 1.5px solid transparent;
+  }
+  .ep.on { border-color: var(--cyan); color: var(--cyan); }
+  .ep.on::before { content: "▶ "; font-size: 11px; }
+
+  .desc { padding: 0 16px; }
+  .desc p { margin: 0; color: #d6d6d6; font-size: 15px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .desc p.open { display: block; }
+  .desc button { color: var(--salmon); font-size: 15px; margin-top: 8px; }
+  .info-rows { padding: 16px; display: grid; gap: 12px; font-size: 14px; }
+  .info-rows div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .info-rows span:first-child { color: var(--text-2); }
+  .info-rows span:last-child { text-align: right; }
+
+  /* Bottom nav */
+  nav.tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; justify-content: space-around; align-items: flex-end;
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    padding: 6px 12px env(safe-area-inset-bottom, 0px);
+    background: rgba(18,18,20,.92); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+  }
+  nav.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 33%; font-size: 12px; color: var(--text-2); }
+  nav.tabbar button .pill-ic { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+  nav.tabbar button.on { color: var(--cyan); }
+  nav.tabbar button.on .pill-ic { background: #213239; }
+
+  .empty-fav { text-align: center; color: var(--text-2); padding: 60px 24px; font-size: 15px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<nav class="tabbar" aria-label="Điều hướng">
+  <button data-tab="home" aria-label="Khám phá"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>Khám phá</button>
+  <button data-tab="fav" aria-label="Yêu thích"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Yêu thích</button>
+  <button data-tab="search" aria-label="Tìm kiếm"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Tìm kiếm</button>
+</nav>
+
+<script>
+const API = "https://phimapi.com";
+const app = document.getElementById("app");
+const ICONS = {
+  back: '<svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  heart: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  play: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  share: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+};
+
+const state = { source: "kkphim", page: 1, items: [], hero: [], q: "", movie: null, episodes: [], server: 0, epIdx: -1 };
+let hls = null;
+
+/* ---------- helpers ---------- */
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function imgUrl(u) {
+  if (!u) return "";
+  return u.startsWith("http") ? u : "https://img.phimapi.com/" + u.replace(/^\/+/, "");
+}
+function esc(s) {
+  const d = document.createElement("div");
+  d.textContent = s == null ? "" : String(s);
+  return d.innerHTML;
+}
+function isAnimation(m) {
+  if (!Array.isArray(m.category)) return true;
+  return m.category.some(c => /hoạt\s*hình/i.test(c.name || ""));
+}
+function stripHtml(s) { return String(s || "").replace(/<[^>]+>/g, "").trim(); }
+function errorBox(msg) { return `<div class="error">${esc(msg)}</div>`; }
+function setTab(name) {
+  document.querySelectorAll("nav.tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+}
+function favs() { try { return JSON.parse(localStorage.getItem("xp_fav") || "[]"); } catch { return []; } }
+function saveFavs(list) { try { localStorage.setItem("xp_fav", JSON.stringify(list)); } catch {} }
+function isFav(slug) { return favs().some(f => f.slug === slug); }
+
+function posterCard(m, big) {
+  const badge = m.episode_current ? `<span class="ep-badge">${esc(m.episode_current)}</span>` : "";
+  return `<div class="poster" data-slug="${esc(m.slug)}">
+    <img loading="lazy" src="${esc(imgUrl(m.poster_url || m.thumb_url))}" alt="" />
+    ${badge}
+    <div class="shade">${esc(m.name)}</div>
+  </div>`;
+}
+function heroCard(m) {
+  return `<div class="hero-card" data-slug="${esc(m.slug)}">
+    <img loading="lazy" src="${esc(imgUrl(m.thumb_url || m.poster_url))}" alt="" />
+    <div class="shade"><b>${esc(m.name)}</b></div>
+  </div>`;
+}
+
+/* ---------- Home ---------- */
+const SOURCES = {
+  kkphim: {
+    label: "KKPhim",
+    list: page => `${API}/v1/api/danh-sach/hoat-hinh?page=${page}`,
+    search: q => `${API}/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=30`,
+    detail: slug => `${API}/phim/${encodeURIComponent(slug)}`,
+    parseList: d => d.items || (d.data && d.data.items) || [],
+    parseDetail: d => ({ movie: d.movie, episodes: d.episodes || [] })
+  },
+  nguonc: {
+    label: "NguonC",
+    list: page => `https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=${page}`,
+    search: q => `https://phim.nguonc.com/api/films/search?keyword=${encodeURIComponent(q)}`,
+    detail: slug => `https://phim.nguonc.com/api/film/${encodeURIComponent(slug)}`,
+    parseList: d => d.items || (d.data && d.data.items) || [],
+    parseDetail: d => nguoncToCommon(d.movie || {})
+  }
+};
+function src() { return SOURCES[state.source] || SOURCES.kkphim; }
+
+// Chuyển dữ liệu NguonC về cùng cấu trúc KKPhim để phần giao diện dùng chung
+function nguoncToCommon(m) {
+  const cats = m.category ? Object.values(m.category).flatMap(g => g.list || []) : [];
+  const episodes = (m.episodes || []).map(s => ({
+    server_name: s.server_name,
+    server_data: (s.items || []).map(ep => ({ name: ep.name, link_m3u8: ep.m3u8, link_embed: ep.embed }))
+  }));
+  return {
+    movie: { ...m, category: cats, content: m.description, episode_total: m.total_episodes },
+    episodes
+  };
+}
+
+async function loadPage(page) {
+  const data = await getJSON(src().list(page));
+  return src().parseList(data).filter(isAnimation);
+}
+
+async function viewHome() {
+  app.innerHTML = `
+    <header class="topbar"><h1>Khám phá</h1>
+      <button class="icon-btn" data-go="#/tim" aria-label="Tìm kiếm">${ICONS.search}</button>
+    </header>
+    <div class="status">Đang tải...</div>`;
+  try {
+    const items = await loadPage(1);
+    state.page = 1;
+    state.hero = items.slice(0, 6);
+    state.items = items.slice(6);
+    app.innerHTML = `
+      <header class="topbar"><h1>Khám phá</h1>
+        <button class="icon-btn" data-go="#/tim" aria-label="Tìm kiếm">${ICONS.search}</button>
+      </header>
+      <div class="servers">${Object.keys(SOURCES).map(k =>
+        `<button class="chip-btn ${k === state.source ? "on" : ""}" data-src="${k}">${SOURCES[k].label}</button>`).join("")}</div>
+      <section class="section">
+        <div class="section-head"><h2>Mới cập nhật</h2></div>
+        <div class="carousel">${state.hero.map(heroCard).join("")}</div>
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>Đề xuất</h2></div>
+        <div class="grid" id="grid">${state.items.map(m => posterCard(m)).join("")}</div>
+        <button class="more" id="more">Xem thêm</button>
+      </section>`;
+  } catch (e) {
+    app.innerHTML = `<header class="topbar"><h1>Khám phá</h1></header>` + errorBox("Không tải được danh sách phim. " + e.message);
+  }
+}
+
+async function loadMore() {
+  const btn = document.getElementById("more");
+  btn.textContent = "Đang tải...";
+  try {
+    state.page++;
+    const items = await loadPage(state.page);
+    document.getElementById("grid").insertAdjacentHTML("beforeend", items.map(m => posterCard(m)).join(""));
+    btn.textContent = "Xem thêm";
+  } catch (e) {
+    state.page--;
+    btn.textContent = "Thử lại";
+  }
+}
+
+/* ---------- Search ---------- */
+function viewSearch(q) {
+  app.innerHTML = `
+    <header class="topbar"><h1>Tìm kiếm</h1></header>
+    <form class="searchbar" id="sf">
+      ${ICONS.search}
+      <input id="sq" type="search" placeholder="Tên phim..." autocomplete="off" value="${esc(q)}" />
+    </form>
+    <div id="results">${q ? '<div class="status">Đang tìm...</div>' : '<div class="status">Nhập tên phim để tìm</div>'}</div>`;
+  const sf = document.getElementById("sf");
+  sf.addEventListener("submit", e => {
+    e.preventDefault();
+    const v = document.getElementById("sq").value.trim();
+    location.hash = v ? "#/tim?q=" + encodeURIComponent(v) : "#/tim";
+  });
+  if (q) runSearch(q);
+  else document.getElementById("sq").focus();
+}
+
+async function runSearch(q) {
+  const box = document.getElementById("results");
+  try {
+    const data = await getJSON(src().search(q));
+    const all = src().parseList(data);
+    const items = all.filter(isAnimation);
+    box.innerHTML = items.length
+      ? `<div class="grid" style="padding-top:4px">${items.map(m => posterCard(m)).join("")}</div>`
+      : `<div class="status">Không tìm thấy phim nào.</div>`;
+  } catch (e) {
+    box.innerHTML = errorBox("Tìm kiếm thất bại. " + e.message);
+  }
+}
+
+/* ---------- Favorites ---------- */
+function viewFav() {
+  const list = favs();
+  app.innerHTML = `
+    <header class="topbar"><h1>Yêu thích</h1></header>
+    ${list.length
+      ? `<div class="grid">${list.map(m => posterCard(m)).join("")}</div>`
+      : `<div class="empty-fav">Chưa có phim nào.<br>Bấm "Theo dõi" trong trang phim để lưu vào đây.</div>`}`;
+}
+
+/* ---------- Player ---------- */
+function destroyPlayer() {
+  if (hls) { hls.destroy(); hls = null; }
+}
+
+function playEpisode(ep) {
+  const box = document.getElementById("player");
+  if (!box) return;
+  destroyPlayer();
+  const m3u8 = ep.link_m3u8;
+  const embed = ep.link_embed;
+  const canNative = document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
+
+  if (m3u8 && window.Hls && Hls.isSupported()) {
+    box.innerHTML = `<video controls autoplay playsinline></video>`;
+    hls = new Hls();
+    hls.loadSource(m3u8);
+    hls.attachMedia(box.querySelector("video"));
+  } else if (m3u8 && canNative) {
+    box.innerHTML = `<video controls autoplay playsinline src="${esc(m3u8)}"></video>`;
+  } else if (embed) {
+    box.innerHTML = `<iframe src="${esc(embed)}" allowfullscreen allow="autoplay; fullscreen"></iframe>`;
+  } else {
+    box.innerHTML = `<div class="ph">Tập này chưa có nguồn phát</div>`;
+  }
+}
+
+/* ---------- Detail ---------- */
+async function viewDetail(slug, source) {
+  if (source && SOURCES[source]) state.source = source;
+  destroyPlayer();
+  app.innerHTML = `<div class="status">Đang tải phim...</div>`;
+  try {
+    const data = src().parseDetail(await getJSON(src().detail(slug)));
+    const m = data.movie;
+    if (!m) throw new Error("Không tìm thấy phim");
+    state.movie = m;
+    state.episodes = data.episodes || [];
+    state.server = 0;
+    state.epIdx = -1;
+
+    const cats = (m.category || []).slice(0, 4).map(c => `<span class="pill">${esc(c.name)}</span>`).join("");
+    const countries = (m.country || []).map(c => c.name).join(", ");
+    const favOn = isFav(m.slug);
+    const cover = imgUrl(m.poster_url || m.thumb_url);
+
+    app.innerHTML = `
+      <div class="backdrop"><img src="${esc(cover)}" alt="" /></div>
+      <div class="d-top">
+        <button class="icon-btn" data-go="#/" aria-label="Quay lại">${ICONS.back}</button>
+        <button class="icon-btn" id="shareBtn" aria-label="Chia sẻ">${ICONS.share}</button>
+      </div>
+      <div class="detail-wrap">
+        <div id="player" class="player"><div class="ph">Chọn tập để phát</div></div>
+        <div class="d-head">
+          <div class="cover"><img src="${esc(cover)}" alt="" /></div>
+          <div class="d-info">
+            <h1>${esc(m.name)}</h1>
+            <div class="sub">${esc(m.origin_name || "")}</div>
+            <div>${m.year ? `<span class="pill">${esc(m.year)}</span>` : ""}${cats}</div>
+            <div class="status-line">${esc(m.episode_current || "")}</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn-main" id="startBtn" ${state.episodes.length ? "" : "disabled"}>${ICONS.play}Xem ngay</button>
+          <button class="btn-round ${favOn ? "on" : ""}" id="favBtn" aria-pressed="${favOn}">${ICONS.heart}<span>${favOn ? "Đã theo dõi" : "Theo dõi"}</span></button>
+        </div>
+        <div class="tabs">
+          <button class="on" data-tab-panel="ep">Tập phim</button>
+          <button data-tab-panel="info">Chi tiết</button>
+        </div>
+        <div class="panel" id="panel-ep">
+          ${state.episodes.length > 1 ? `<div class="servers">${state.episodes.map((s, i) =>
+            `<button class="chip-btn ${i === 0 ? "on" : ""}" data-server="${i}">${esc(s.server_name || "Nguồn " + (i + 1))}</button>`).join("")}</div>` : ""}
+          <div class="ep-head"><span>Danh sách tập</span><small>${esc(m.episode_current || "")}</small></div>
+          <div class="eps" id="eps"></div>
+          <div class="desc" style="margin-top:20px">
+            <p id="desc">${esc(stripHtml(m.content))}</p>
+            <button id="descBtn">Xem thêm</button>
+          </div>
+        </div>
+        <div class="panel" id="panel-info" hidden>
+          <div class="info-rows">
+            ${m.year ? `<div><span>Năm</span><span>${esc(m.year)}</span></div>` : ""}
+            ${countries ? `<div><span>Quốc gia</span><span>${esc(countries)}</span></div>` : ""}
+            ${m.episode_total ? `<div><span>Số tập</span><span>${esc(m.episode_total)}</span></div>` : ""}
+            ${m.quality ? `<div><span>Chất lượng</span><span>${esc(m.quality)}</span></div>` : ""}
+            ${m.lang ? `<div><span>Ngôn ngữ</span><span>${esc(m.lang)}</span></div>` : ""}
+          </div>
+        </div>
+      </div>`;
+
+    renderEpisodes();
+    document.title = m.name + " · Xem Phim";
+  } catch (e) {
+    app.innerHTML = `<div class="d-top"><button class="icon-btn" data-go="#/" aria-label="Quay lại">${ICONS.back}</button></div>` +
+      `<div style="height:70px"></div>` + errorBox("Không tải được phim. " + e.message);
+  }
+}
+
+function renderEpisodes() {
+  const box = document.getElementById("eps");
+  if (!box) return;
+  const list = (state.episodes[state.server] && state.episodes[state.server].server_data) || [];
+  box.innerHTML = list.length
+    ? list.map((ep, j) => `<button class="ep ${j === state.epIdx ? "on" : ""}" data-ep="${j}">${esc(ep.name)}</button>`).join("")
+    : `<div class="status" style="padding:12px 0">Chưa có tập nào.</div>`;
+  document.querySelectorAll(".servers .chip-btn").forEach((b, i) => b.classList.toggle("on", i === state.server));
+}
+
+function selectEpisode(j) {
+  const list = state.episodes[state.server].server_data;
+  state.epIdx = j;
+  renderEpisodes();
+  playEpisode(list[j]);
+  document.getElementById("player").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- Router ---------- */
+function route() {
+  const h = location.hash || "#/";
+  let m;
+  const sm = h.match(/^#\/phim\/([^?]+)(?:\?s=(\w+))?/);
+  if (sm) {
+    setTab("home");
+    return viewDetail(decodeURIComponent(sm[1]), sm[2] || state.source);
+  }
+  if (h.startsWith("#/tim")) {
+    setTab("search");
+    const q = new URLSearchParams(h.split("?")[1] || "").get("q") || "";
+    viewSearch(q);
+    if (q) document.title = "Tìm: " + q + " · Xem Phim";
+    return;
+  }
+  if (h.startsWith("#/yeu-thich") || h.startsWith("#/fav")) {
+    setTab("fav");
+    return viewFav();
+  }
+  setTab("home");
+  document.title = "Xem Phim";
+  destroyPlayer();
+  return viewHome();
+}
+
+/* ---------- Events (delegated) ---------- */
+document.querySelectorAll("nav.tabbar button").forEach(b =>
+  b.addEventListener("click", () => {
+    const t = b.dataset.tab;
+    location.hash = t === "home" ? "#/" : t === "fav" ? "#/yeu-thich" : "#/tim";
+  }));
+
+app.addEventListener("click", e => {
+  const go = e.target.closest("[data-go]");
+  if (go) { if (go.dataset.go === "#/" && history.length > 1 && location.hash.startsWith("#/phim")) history.back(); else location.hash = go.dataset.go; return; }
+
+  const srcBtn = e.target.closest("[data-src]");
+  if (srcBtn) { state.source = srcBtn.dataset.src; state.page = 1; viewHome(); return; }
+
+  const card = e.target.closest("[data-slug]");
+  if (card) { location.hash = "#/phim/" + card.dataset.slug + "?s=" + state.source; return; }
+
+  if (e.target.closest("#more")) return loadMore();
+
+  const ep = e.target.closest("[data-ep]");
+  if (ep) return selectEpisode(+ep.dataset.ep);
+
+  const sv = e.target.closest("[data-server]");
+  if (sv) { state.server = +sv.dataset.server; state.epIdx = -1; renderEpisodes(); return; }
+
+  const tab = e.target.closest("[data-tab-panel]");
+  if (tab) {
+    const which = tab.dataset.tabPanel;
+    document.querySelectorAll("[data-tab-panel]").forEach(b => b.classList.toggle("on", b === tab));
+    document.getElementById("panel-ep").hidden = which !== "ep";
+    document.getElementById("panel-info").hidden = which !== "info";
+    return;
+  }
+
+  if (e.target.closest("#startBtn")) {
+    const list = state.episodes[state.server] && state.episodes[state.server].server_data;
+    if (list && list.length) selectEpisode(state.epIdx >= 0 ? state.epIdx : 0);
+    return;
+  }
+
+  if (e.target.closest("#favBtn")) {
+    const m = state.movie;
+    let list = favs();
+    if (isFav(m.slug)) list = list.filter(f => f.slug !== m.slug);
+    else list.unshift({ slug: m.slug, name: m.name, poster_url: m.poster_url, thumb_url: m.thumb_url });
+    saveFavs(list);
+    const btn = document.getElementById("favBtn");
+    const on = isFav(m.slug);
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on);
+    btn.querySelector("span").textContent = on ? "Đã theo dõi" : "Theo dõi";
+    return;
+  }
+
+  if (e.target.closest("#descBtn")) {
+    const p = document.getElementById("desc");
+    const open = p.classList.toggle("open");
+    e.target.textContent = open ? "Thu gọn" : "Xem thêm";
+    return;
+  }
+
+  if (e.target.closest("#shareBtn")) {
+    if (navigator.share) navigator.share({ title: state.movie && state.movie.name, url: location.href }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(location.href).catch(() => {});
+    return;
+  }
+});
+
+document.addEventListener("submit", e => {
+  if (e.target.id === "sf") return; // handled in viewSearch
+});
+
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
