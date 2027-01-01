@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
+<meta name="referrer" content="no-referrer" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
 <title>FANIME</title>
@@ -999,6 +1000,16 @@ document.addEventListener("submit", e => {
   const v = document.getElementById("sq").value.trim();
   location.hash = v ? "#/duyet?q=" + encodeURIComponent(v) : "#/duyet";
 });
+
+// Ảnh lỗi: thử lại một lần với máy chủ ảnh dự phòng
+const IMG_FALLBACKS = [["img.phimapi.com", "phimimg.com"], ["phimimg.com", "img.phimapi.com"]];
+document.addEventListener("error", e => {
+  const el = e.target;
+  if (!(el instanceof HTMLImageElement) || el.dataset.retried) return;
+  el.dataset.retried = "1";
+  const rule = IMG_FALLBACKS.find(([from]) => el.src.includes(from));
+  if (rule) el.src = el.src.replace(rule[0], rule[1]);
+}, true);
 
 window.addEventListener("hashchange", route);
 if (session()) syncDown().catch(() => {});
