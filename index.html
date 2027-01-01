@@ -124,6 +124,7 @@
   .card.wide .pic { aspect-ratio: 16 / 9; }
   .card .t { margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .card .s { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .card .c { margin-top: 2px; font-size: 11px; color: #bdbdbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .badge {
     position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px;
     background: rgba(0,0,0,.78); color: #fff; font-size: 11px; font-weight: 700;
@@ -156,6 +157,7 @@
   .sugg-row img { width: 42px; height: 60px; object-fit: cover; border-radius: 6px; background: var(--card-2); flex: 0 0 42px; }
   .sugg-row b { display: block; font-size: 14px; line-height: 1.3; font-weight: 600; }
   .sugg-row small { color: var(--muted); font-size: 12px; }
+  .sugg-row .c { display: block; color: #bdbdbd; font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sugg-note { padding: 14px; text-align: center; color: var(--muted); font-size: 13px; }
   .sugg-more { display: block; padding: 11px; text-align: center; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
 
@@ -188,6 +190,7 @@
   .d-title { margin: 0 0 8px; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
   .d-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); margin-bottom: 16px; }
   .d-meta b { color: #fff; font-weight: 700; }
+  .d-cast { margin: -8px 0 12px; font-size: 13px; color: #bdbdbd; line-height: 1.4; }
   .d-actions { display: flex; gap: 10px; margin-bottom: 8px; }
   .sec-title { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 12px; }
   .sec-title h3 { margin: 0; font-size: 17px; font-weight: 800; }
@@ -316,7 +319,7 @@ function nguoncToCommon(m) {
     server_name: s.server_name,
     server_data: (s.items || []).map(ep => ({ name: ep.name, link_m3u8: ep.m3u8, link_embed: ep.embed }))
   }));
-  return { movie: { ...m, category: cats, content: m.description, episode_total: m.total_episodes }, episodes };
+  return { movie: { ...m, category: cats, content: m.description, episode_total: m.total_episodes, actor: namesOf(m.casts, 50) }, episodes };
 }
 
 function loadSource() {
@@ -325,7 +328,7 @@ function loadSource() {
 }
 const state = {
   source: loadSource(), movie: null, episodes: [], server: 0, epIdx: -1,
-  bpage: 1, bq: "", heroTimer: null, hls: null, authMode: "login", authMsg: ""
+  bpage: 1, apage: 3, bq: "", heroTimer: null, hls: null, authMode: "login", authMsg: ""
 };
 function src() { return SOURCES[state.source] || SOURCES.kkphim; }
 const ALL_KEYS = Object.keys(SOURCES);
@@ -369,6 +372,15 @@ function esc(s) {
 }
 function attr(s) { return esc(s).replace(/"/g, "&quot;"); }
 function stripHtml(s) { return String(s || "").replace(/<[^>]+>/g, "").trim(); }
+// Tên người (diễn viên, đạo diễn) từ dữ liệu API, dạng mảng hoặc chuỗi cách nhau bằng dấu phẩy
+function namesOf(v, n = 3) {
+  if (!v) return [];
+  const arr = Array.isArray(v) ? v : String(v).split(",");
+  return arr.map(x => String(x).trim()).filter(Boolean).slice(0, n);
+}
+function castLine(m, n = 2) {
+  return namesOf(m.actor || m.casts, n).join(", ");
+}
 function categoryNames(m) {
   const c = m.category;
   if (!c) return [];
@@ -428,6 +440,7 @@ function posterCard(m, s) {
       ${m.episode_current ? `<span class="badge">${esc(m.episode_current)}</span>` : ""}
     </div>
     <div class="t">${esc(m.name)}</div>
+    ${castLine(m) ? `<div class="c">${esc(castLine(m))}</div>` : ""}
     <div class="s">${esc(m.year || "")}</div>
   </div>`;
 }
@@ -438,6 +451,7 @@ function wideCard(m, s) {
       ${m.episode_current ? `<span class="badge">${esc(m.episode_current)}</span>` : ""}
     </div>
     <div class="t">${esc(m.name)}</div>
+    ${castLine(m) ? `<div class="c">${esc(castLine(m))}</div>` : ""}
     <div class="s">${esc(m.year || "")}</div>
   </div>`;
 }
@@ -523,11 +537,19 @@ async function viewHome(cat = "all") {
       <div class="rail">${skeletonCards(5, "poster")}</div></div>
   </div>`;
   try {
-    const [p1, p2] = await Promise.all([loadPage(1, cat), loadPage(2, cat)]);
+    const isAnime = cat === "hoat-hinh";
+    const [p1, p2, p3] = await Promise.all([
+      loadPage(1, cat), loadPage(2, cat),
+      isAnime ? loadPage(3, cat) : Promise.resolve([])
+    ]);
+    const allGrid = isAnime ? `<section class="row"><h3>Tất cả phim hoạt hình</h3>
+      <div class="grid" id="agrid">${p3.map(m => posterCard(m)).join("")}</div>
+      <button class="more" id="amore">Xem thêm</button></section>` : "";
     app.innerHTML = `<div class="view">${homeBar(title)}
       ${heroHTML(p1.slice(0, 5))}
       ${railHTML("Mới cập nhật", p1.slice(5), "wide")}
       ${railHTML("Đề xuất", p2, "poster")}
+      ${allGrid}
       <div style="height:12px"></div>
     </div>`;
     initHero();
@@ -561,7 +583,7 @@ function showSuggestions(q) {
     box.innerHTML = top.length
       ? top.map(m => `<div class="sugg-row" data-slug="${attr(m.slug)}" data-src="${attr(m.src)}">
           <img src="${attr(imgUrl(m.thumb_url || m.poster_url))}" alt="" referrerpolicy="no-referrer" />
-          <div><b>${esc(m.name)}</b><small>${esc(m.year || "")}${m.episode_current ? " · " + esc(m.episode_current) : ""}</small></div>
+          <div><b>${esc(m.name)}</b>${castLine(m) ? `<span class="c">${esc(castLine(m))}</span>` : ""}<small>${esc(m.year || "")}${m.episode_current ? " · " + esc(m.episode_current) : ""}</small></div>
         </div>`).join("") + `<a class="sugg-more" data-go="#/duyet?q=${encodeURIComponent(q)}">Xem tất cả kết quả</a>`
       : `<div class="sugg-note">Không tìm thấy phim nào</div>`;
   }).catch(() => {
@@ -576,6 +598,22 @@ document.addEventListener("input", e => {
   suggTimer = setTimeout(() => showSuggestions(q), 300);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") hideSugg(); });
+
+async function loadMoreAnime() {
+  const btn = document.getElementById("amore");
+  if (!btn) return;
+  btn.textContent = "Đang tải...";
+  try {
+    state.apage++;
+    const items = await loadPage(state.apage, "hoat-hinh");
+    if (!items.length) { btn.textContent = "Hết phim"; btn.disabled = true; return; }
+    document.getElementById("agrid").insertAdjacentHTML("beforeend", items.map(m => posterCard(m)).join(""));
+    btn.textContent = "Xem thêm";
+  } catch (e) {
+    state.apage--;
+    btn.textContent = "Thử lại";
+  }
+}
 
 /* ---------- Duyệt / tìm kiếm ---------- */
 function viewBrowse(q) {
@@ -824,21 +862,41 @@ function playEpisode(ep, title) {
   const box = document.getElementById("player");
   if (!box) return;
   destroyPlayer();
-  const m3u8 = ep.link_m3u8, embed = ep.link_embed;
+
+  // Chuẩn hoá link: tránh http trên trang https (bị chặn) và link bắt đầu bằng //
+  const fixUrl = u => u ? String(u).trim().replace(/^\/\//, "https://").replace(/^http:\/\//, "https://") : "";
+  const m3u8 = fixUrl(ep.link_m3u8);
+  const embed = fixUrl(ep.link_embed);
+
+  const showEmbed = () => {
+    box.innerHTML = `<iframe src="${attr(embed)}" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  };
+  const showFail = () => {
+    box.innerHTML = `<div class="ph-bg"></div><div class="status" style="position:absolute;inset:0;display:grid;place-items:center;z-index:2;padding:16px">Không phát được tập này. Thử server hoặc tập khác.</div>`;
+  };
+  // Lỗi phát bằng m3u8 thì tự chuyển sang link embed nếu có
+  const onFail = () => { destroyPlayer(); if (embed) showEmbed(); else showFail(); };
+
   const canNative = document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
 
   if (m3u8 && window.Hls && Hls.isSupported()) {
     box.innerHTML = `<video controls autoplay playsinline></video>`;
-    state.hls = new Hls();
-    state.hls.loadSource(m3u8);
-    state.hls.attachMedia(box.querySelector("video"));
+    const hls = new Hls();
+    state.hls = hls;
+    hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) onFail(); });
+    hls.loadSource(m3u8);
+    hls.attachMedia(box.querySelector("video"));
   } else if (m3u8 && canNative) {
-    box.innerHTML = `<video controls autoplay playsinline src="${attr(m3u8)}"></video>`;
+    box.innerHTML = `<video controls autoplay playsinline></video>`;
+    const video = box.querySelector("video");
+    video.addEventListener("error", onFail);
+    video.src = m3u8;
   } else if (embed) {
-    box.innerHTML = `<iframe src="${attr(embed)}" allowfullscreen allow="autoplay; fullscreen"></iframe>`;
+    showEmbed();
   } else {
-    box.innerHTML = `<div class="ph-bg"></div><div class="status" style="position:absolute;inset:0;display:grid;place-items:center;z-index:2">Tập này chưa có nguồn phát</div>`;
+    showFail();
   }
+
   const now = document.getElementById("now");
   if (now) now.textContent = title;
 }
@@ -872,6 +930,7 @@ async function viewDetail(slug, s) {
       </div>
       <div class="d-body">
         <h2 class="d-title">${esc(m.name)}</h2>
+        ${castLine(m, 4) ? `<div class="d-cast">${esc(castLine(m, 4))}</div>` : ""}
         <div class="d-meta">
           ${m.year ? `<b>${esc(m.year)}</b>` : ""}
           ${m.episode_current ? `<span>${esc(m.episode_current)}</span>` : ""}
@@ -902,6 +961,8 @@ async function viewDetail(slug, s) {
 
         <div class="sec-title"><h3>Thông tin</h3></div>
         <div class="info-list">
+          ${namesOf(m.director).length ? `<div><span>Đạo diễn</span><span>${esc(namesOf(m.director).join(", "))}</span></div>` : ""}
+          ${namesOf(m.actor || m.casts, 6).length ? `<div><span>Diễn viên</span><span>${esc(namesOf(m.actor || m.casts, 6).join(", "))}</span></div>` : ""}
           ${m.year ? `<div><span>Năm</span><span>${esc(m.year)}</span></div>` : ""}
           ${countries ? `<div><span>Quốc gia</span><span>${esc(countries)}</span></div>` : ""}
           ${m.episode_total ? `<div><span>Số tập</span><span>${esc(m.episode_total)}</span></div>` : ""}
@@ -995,6 +1056,7 @@ document.addEventListener("click", e => {
   if (go) { location.hash = go.dataset.go; return; }
 
   if (t.closest("#bmore")) { state.bpage++; renderBrowse(false); return; }
+  if (t.closest("#amore")) { loadMoreAnime(); return; }
 
   const fav = t.closest("[data-fav]");
   if (fav) {
