@@ -4,20 +4,19 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
-<title>Xem Phim</title>
+<title>FANIME</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <style>
   :root {
     --bg: #000;
-    --surface: #1a1c1e;
-    --surface-2: #26292c;
-    --line: #2c2f33;
-    --text: #f2f2f2;
-    --text-2: #9a9da2;
-    --salmon: #ffb4a8;
-    --salmon-ink: #4a0c10;
-    --cyan: #7fd3e6;
-    --nav-h: 64px;
+    --card: #151515;
+    --card-2: #202020;
+    --line: #1f1f1f;
+    --text: #fff;
+    --muted: #9a9a9a;
+    --accent: #1e5fd8;
+    --accent-2: #3d7ff0;
+    --nav-h: 60px;
     color-scheme: dark;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -30,182 +29,312 @@
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; border: 0; background: none; padding: 0; }
   img { display: block; max-width: 100%; }
-  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Motion */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes shimmer { 0% { background-position: -420px 0; } 100% { background-position: 420px 0; } }
+  .view { animation: fadeUp .38s cubic-bezier(.2,.7,.2,1) both; }
+  .sk {
+    background: linear-gradient(90deg, #141414 0%, #262626 50%, #141414 100%);
+    background-size: 840px 100%; animation: shimmer 1.3s linear infinite; border-radius: 8px;
+  }
 
   /* Top bar */
-  .topbar {
-    position: sticky; top: 0; z-index: 10;
-    display: flex; align-items: center; gap: 12px;
-    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px;
-    background: rgba(0,0,0,.85); backdrop-filter: blur(10px);
+  .top {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
+    background: linear-gradient(#000 75%, rgba(0,0,0,0));
   }
-  .topbar h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; flex: 1; }
-  .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
-  .icon-btn:active { background: var(--surface); }
-  .avatar {
-    width: 36px; height: 36px; border-radius: 50%; background: var(--salmon);
-    color: var(--salmon-ink); display: grid; place-items: center; font-weight: 700; font-size: 15px;
-  }
+  .logo { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: 0 0 30px; }
+  .logo svg { width: 13px; height: 13px; fill: #000; margin-left: 2px; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; flex: 1; }
+  .ib { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+  .ib:active { background: rgba(255,255,255,.08); }
+  .ib.right { margin-left: auto; }
 
-  .section { padding: 8px 0 4px; }
-  .section-head { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; margin: 18px 0 12px; }
-  .section-head h2 { margin: 0; font-size: 22px; font-weight: 600; }
-  .link { color: var(--cyan); font-size: 15px; }
+  /* Source switch */
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button {
+    flex: 0 0 auto; height: 32px; padding: 0 14px; border-radius: 999px;
+    background: var(--card-2); color: var(--muted); font-size: 13px; font-weight: 600; transition: background .2s, color .2s;
+  }
+  .chips button.on { background: var(--accent); color: #fff; }
+  .seg { padding: 0 14px 12px; }
 
   /* Hero carousel */
-  .carousel {
-    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
-    padding: 0 16px; scrollbar-width: none;
+  .hero { position: relative; }
+  .hero-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .hero-track::-webkit-scrollbar { display: none; }
+  .slide { flex: 0 0 100%; position: relative; height: 460px; overflow: hidden; scroll-snap-align: center; }
+  .slide .bg {
+    position: absolute; inset: 0; background-size: cover; background-position: center 25%;
+    transform: scale(1.1); transition: transform 7s ease-out;
   }
-  .carousel::-webkit-scrollbar { display: none; }
-  .carousel > * { scroll-snap-align: start; flex: 0 0 auto; }
-  .hero-card { width: 72vw; max-width: 300px; aspect-ratio: 2/3; border-radius: 18px; overflow: hidden; position: relative; background: var(--surface); }
-  .hero-card img { width: 100%; height: 100%; object-fit: cover; }
-  .hero-card .shade {
-    position: absolute; inset: auto 0 0 0; padding: 40px 14px 14px;
-    background: linear-gradient(transparent, rgba(0,0,0,.8));
+  .slide.active .bg { transform: scale(1); }
+  .slide::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(rgba(0,0,0,.05) 25%, rgba(0,0,0,.6) 62%, #000 100%);
   }
-  .hero-card .shade b { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; }
-
-  /* Poster grid */
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 16px; }
-  .poster {
-    position: relative; aspect-ratio: 2/3; border-radius: 16px; overflow: hidden; background: var(--surface);
-  }
-  .poster img { width: 100%; height: 100%; object-fit: cover; }
-  .poster .shade {
-    position: absolute; inset: auto 0 0 0; padding: 30px 10px 10px;
-    background: linear-gradient(transparent, rgba(0,0,0,.85));
-    font-size: 14px; font-weight: 500; line-height: 1.25;
+  .slide .info { position: absolute; left: 18px; right: 18px; bottom: 44px; z-index: 2; }
+  .slide .tags { font-size: 12px; color: #ccc; margin-bottom: 8px; letter-spacing: .02em; }
+  .slide h2 { margin: 0 0 8px; font-size: 30px; font-weight: 800; line-height: 1.08; letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+  .slide p {
+    margin: 0 0 16px; font-size: 13px; line-height: 1.45; color: #d2d2d2;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .poster:active { opacity: .8; }
-  .ep-badge {
-    position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
-    padding: 3px 7px; border-radius: 8px; background: rgba(0,0,0,.7); color: var(--cyan);
-  }
+  .dots { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 6px; z-index: 3; }
+  .dots i { width: 7px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.35); transition: all .35s ease; }
+  .dots i.on { width: 22px; background: var(--accent); }
 
-  .more { display: block; margin: 18px auto 0; padding: 12px 22px; border-radius: 999px; background: var(--surface); font-size: 15px; }
+  .hero-btns { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    height: 44px; padding: 0 20px; border-radius: 8px; font-size: 15px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, background .2s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn-acc { background: var(--accent); color: #fff; flex: 1; }
+  .btn-acc:active { background: var(--accent-2); }
+  .btn-sq {
+    width: 44px; height: 44px; flex: 0 0 44px; border-radius: 8px;
+    background: rgba(255,255,255,.12); display: grid; place-items: center; transition: color .2s, background .2s;
+  }
+  .btn-sq.on { color: var(--accent); }
+  .btn-sq.on .ic { fill: var(--accent); }
+
+  /* Rails */
+  .row { margin-top: 24px; }
+  .row h3 { margin: 0 14px 10px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  .rail { display: flex; gap: 10px; overflow-x: auto; padding: 0 14px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > * { flex: 0 0 auto; scroll-snap-align: start; }
+
+  /* Cards */
+  .card { cursor: pointer; }
+  .card .pic { position: relative; border-radius: 8px; overflow: hidden; background: var(--card); transition: transform .2s ease; }
+  .card:active .pic { transform: scale(.96); }
+  .card .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .card.poster { width: 118px; }
+  .card.poster .pic { aspect-ratio: 2 / 3; }
+  .card.wide { width: 240px; }
+  .card.wide .pic { aspect-ratio: 16 / 9; }
+  .card .t { margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .s { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .badge {
+    position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px;
+    background: rgba(0,0,0,.78); color: #fff; font-size: 11px; font-weight: 700;
+  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 10px; padding: 0 14px; }
+  .grid .card { width: auto; }
+
+  .more {
+    display: block; margin: 20px auto 0; padding: 11px 24px; border-radius: 999px;
+    background: var(--card-2); font-size: 14px; font-weight: 600;
+  }
+  .more:active { background: #2c2c2c; }
 
   /* Search */
-  .searchbar { margin: 0 16px 12px; position: relative; }
-  .searchbar input {
-    width: 100%; height: 44px; border-radius: 12px; border: 0; outline: none;
-    background: var(--surface); padding: 0 14px 0 42px; font-size: 16px;
+  .search { margin: 0 14px 12px; position: relative; }
+  .search svg { position: absolute; left: 13px; top: 12px; color: var(--muted); width: 18px; height: 18px; }
+  .search input {
+    width: 100%; height: 42px; border-radius: 8px; border: 0; outline: none;
+    background: var(--card-2); padding: 0 14px 0 40px; font-size: 15px;
   }
-  .searchbar input::placeholder { color: var(--text-2); }
-  .searchbar svg { position: absolute; left: 13px; top: 11px; color: var(--text-2); }
+  .search input::placeholder { color: var(--muted); }
 
-  .status { color: var(--text-2); text-align: center; padding: 48px 16px; font-size: 15px; }
-  .error { margin: 16px; padding: 14px; border-radius: 12px; background: #2a1414; color: #ff9a8a; font-size: 14px; }
+  .status { color: var(--muted); text-align: center; padding: 48px 16px; font-size: 14px; }
+  .error { margin: 14px; padding: 14px; border-radius: 10px; background: #231212; color: #ff9b86; font-size: 14px; }
 
-  /* Detail */
-  .d-top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; padding: calc(env(safe-area-inset-top,0px) + 8px) 12px 0; }
-  .d-top .icon-btn { background: rgba(0,0,0,.35); backdrop-filter: blur(6px); }
-  .backdrop { position: absolute; top: 0; left: 0; right: 0; height: 420px; overflow: hidden; z-index: 0; }
-  .backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) brightness(.45); transform: scale(1.2); }
-  .backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #000); }
-  .detail-wrap { position: relative; z-index: 1; }
-
-  .player { position: relative; margin: 0 0 16px; width: 100%; aspect-ratio: 16/9; background: #000; }
-  .player video, .player iframe { width: 100%; height: 100%; border: 0; display: block; }
-  .player .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font-size: 14px; }
-
-  .d-head { display: flex; gap: 16px; padding: 56px 16px 0; }
-  .d-head .cover { width: 130px; flex: 0 0 130px; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
-  .d-head .cover img { width: 100%; height: 100%; object-fit: cover; }
-  .d-info { min-width: 0; padding-top: 4px; }
-  .d-info h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; line-height: 1.2; }
-  .d-info .sub { color: var(--text-2); font-size: 13px; margin-bottom: 10px; }
-  .pill { display: inline-block; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); margin: 0 6px 6px 0; }
-  .d-info .status-line { font-size: 14px; color: var(--text); }
-
-  .actions { display: flex; gap: 10px; padding: 18px 16px 0; }
-  .btn-main {
-    flex: 1; height: 50px; border-radius: 999px; background: var(--salmon); color: var(--salmon-ink);
-    font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;
+  /* Player + detail */
+  .player-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+  .player-box video, .player-box iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .ph-bg {
+    position: absolute; inset: 0; background-size: cover; background-position: center;
+    filter: brightness(.55); transform: scale(1.04);
   }
-  .btn-main:disabled { opacity: .5; }
-  .btn-round {
-    height: 50px; min-width: 50px; padding: 0 16px; border-radius: 999px; background: var(--surface);
-    display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px;
+  .ph-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(0,0,0,.7)); }
+  .bigplay {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+    width: 68px; height: 68px; border-radius: 50%; background: var(--accent);
+    display: grid; place-items: center; color: #fff; box-shadow: 0 8px 30px rgba(30,95,216,.5);
+    transition: transform .2s;
   }
-  .btn-round.on { color: var(--salmon); }
-  .btn-round.on svg { fill: var(--salmon); }
-
-  .tabs { display: flex; gap: 26px; padding: 22px 16px 0; border-bottom: 1px solid var(--line); }
-  .tabs button { padding: 0 0 12px; font-size: 16px; color: var(--text-2); position: relative; }
-  .tabs button.on { color: var(--text); font-weight: 600; }
-  .tabs button.on::after { content: ""; position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%); width: 28px; height: 3px; border-radius: 3px; background: var(--salmon); }
-
-  .panel { padding: 16px 0 0; }
-  .panel[hidden] { display: none; }
-  .ep-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 10px; font-size: 16px; font-weight: 600; }
-  .ep-head small { font-weight: 400; color: var(--text-2); font-size: 13px; }
-  .servers { display: flex; gap: 8px; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
-  .servers::-webkit-scrollbar { display: none; }
-  .chip-btn { flex: 0 0 auto; padding: 7px 14px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--text-2); }
-  .chip-btn.on { background: var(--cyan); color: #04262e; font-weight: 600; }
-  .eps { display: flex; gap: 10px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
-  .eps::-webkit-scrollbar { display: none; }
-  .ep {
-    flex: 0 0 auto; min-width: 84px; height: 56px; padding: 0 14px; border-radius: 12px;
-    background: var(--surface); font-size: 15px; font-weight: 500; border: 1.5px solid transparent;
+  .bigplay:active { transform: translate(-50%, -50%) scale(.94); }
+  .bigplay svg { width: 26px; height: 26px; fill: #fff; margin-left: 4px; }
+  .d-back {
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; z-index: 5;
+    width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center;
   }
-  .ep.on { border-color: var(--cyan); color: var(--cyan); }
-  .ep.on::before { content: "▶ "; font-size: 11px; }
+  .d-back .ic { transform: none; }
 
-  .desc { padding: 0 16px; }
-  .desc p { margin: 0; color: #d6d6d6; font-size: 15px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .d-body { padding: 16px 14px 0; }
+  .d-title { margin: 0 0 8px; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+  .d-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+  .d-meta b { color: #fff; font-weight: 700; }
+  .d-actions { display: flex; gap: 10px; margin-bottom: 8px; }
+  .sec-title { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 12px; }
+  .sec-title h3 { margin: 0; font-size: 17px; font-weight: 800; }
+  .sec-title small { color: var(--muted); font-size: 12px; }
+  .srv { margin-bottom: 12px; }
+
+  .epc {
+    flex: 0 0 auto; width: 132px; height: 78px; padding: 10px 12px; border-radius: 8px; text-align: left;
+    background: linear-gradient(135deg, #222 0%, #141414 100%); border: 1.5px solid transparent;
+    display: flex; flex-direction: column; justify-content: space-between; position: relative; transition: border-color .2s, transform .15s;
+  }
+  .epc:active { transform: scale(.97); }
+  .epc .n { font-size: 20px; font-weight: 800; }
+  .epc .l { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .epc.on { border-color: var(--accent); }
+  .epc.on .n { color: var(--accent); }
+  .epc.on::after { content: "▶"; position: absolute; top: 9px; right: 10px; color: var(--accent); font-size: 10px; }
+
+  .next {
+    display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px;
+    background: var(--card); cursor: pointer;
+  }
+  .next .nb {
+    width: 64px; height: 40px; border-radius: 6px; background: var(--card-2);
+    display: grid; place-items: center; font-weight: 800; color: var(--accent); flex: 0 0 64px;
+  }
+  .next b { display: block; font-size: 13px; }
+  .next small { color: var(--muted); font-size: 12px; }
+
+  .now { margin: 12px 0 0; font-size: 15px; font-weight: 700; }
+  .desc p {
+    margin: 0; font-size: 14px; line-height: 1.6; color: #cfcfcf;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  }
   .desc p.open { display: block; }
-  .desc button { color: var(--salmon); font-size: 15px; margin-top: 8px; }
-  .info-rows { padding: 16px; display: grid; gap: 12px; font-size: 14px; }
-  .info-rows div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .info-rows span:first-child { color: var(--text-2); }
-  .info-rows span:last-child { text-align: right; }
+  .desc button { margin-top: 8px; color: var(--accent); font-size: 13px; font-weight: 700; }
+  .info-list { display: grid; gap: 0; }
+  .info-list div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .info-list span:first-child { color: var(--muted); }
+  .info-list span:last-child { text-align: right; }
 
-  /* Bottom nav */
-  nav.tabbar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-    display: flex; justify-content: space-around; align-items: flex-end;
+  /* Account */
+  .notice { margin: 0 14px 12px; padding: 10px 12px; border-radius: 10px; background: #0d1a33; color: #9cc3ff; font-size: 13px; line-height: 1.4; }
+  .acc-card { display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 14px; border-radius: 12px; background: var(--card); }
+  .acc-card b { display: block; font-size: 15px; word-break: break-all; }
+  .acc-card small { color: var(--muted); font-size: 12px; }
+  .av { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 18px; flex: 0 0 44px; }
+  .acc-btns { display: flex; gap: 10px; margin: 0 14px; }
+  .acc-btns .btn { flex: 1; }
+  .auth { margin: 0 14px; display: grid; gap: 10px; }
+  .auth input { height: 46px; border-radius: 8px; border: 0; outline: none; background: var(--card-2); padding: 0 14px; font-size: 15px; }
+  .auth input::placeholder { color: var(--muted); }
+  .auth .auth-msg { min-height: 18px; font-size: 13px; color: #ff9b86; }
+  .auth .auth-msg.ok { color: #8fd19e; }
+  .switch { display: block; margin: 12px auto 0; color: var(--accent); font-size: 14px; font-weight: 600; }
+  .acc-panel { padding-bottom: 20px; }
+
+  /* Bottom tabs */
+  nav.bn {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
-    padding: 6px 12px env(safe-area-inset-bottom, 0px);
-    background: rgba(18,18,20,.92); backdrop-filter: blur(12px);
-    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    display: flex; background: #0b0b0b; border-top: 1px solid #1c1c1c;
   }
-  nav.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 33%; font-size: 12px; color: var(--text-2); }
-  nav.tabbar button .pill-ic { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
-  nav.tabbar button.on { color: var(--cyan); }
-  nav.tabbar button.on .pill-ic { background: #213239; }
-
-  .empty-fav { text-align: center; color: var(--text-2); padding: 60px 24px; font-size: 15px; line-height: 1.6; }
+  nav.bn button {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    font-size: 10.5px; font-weight: 600; color: #8a8a8a; transition: color .2s;
+  }
+  nav.bn button.on { color: var(--accent); }
+  nav.bn button.on .ic { stroke: var(--accent); }
 </style>
 </head>
 <body>
 
 <div id="app"></div>
 
-<nav class="tabbar" aria-label="Điều hướng">
-  <button data-tab="home" aria-label="Khám phá"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>Khám phá</button>
-  <button data-tab="fav" aria-label="Yêu thích"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Yêu thích</button>
-  <button data-tab="search" aria-label="Tìm kiếm"><span class="pill-ic"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Tìm kiếm</button>
+<nav class="bn" aria-label="Điều hướng">
+  <button data-nav="home"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Trang chủ</button>
+  <button data-nav="browse"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Duyệt</button>
+  <button data-nav="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Tài khoản</button>
 </nav>
 
 <script>
 const API = "https://phimapi.com";
+// Điền thông tin Supabase của bạn để bật đăng ký/đăng nhập và đồng bộ (xem hướng dẫn)
+const SUPA = { url: "", key: "" };
+const CLOUD = () => !!(SUPA.url && SUPA.key);
 const app = document.getElementById("app");
-const ICONS = {
-  back: '<svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
-  search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
-  heart: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
-  play: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
-  share: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+
+const ICON = {
+  search: '<svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  back: '<svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  bookmark: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  share: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>'
 };
 
-const state = { source: "kkphim", page: 1, items: [], hero: [], q: "", movie: null, episodes: [], server: 0, epIdx: -1 };
-let hls = null;
+/* ---------- Nguồn phim ---------- */
+const SOURCES = {
+  kkphim: {
+    label: "KKPhim",
+    list: page => `${API}/v1/api/danh-sach/hoat-hinh?page=${page}`,
+    search: q => `${API}/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=30`,
+    detail: slug => `${API}/phim/${encodeURIComponent(slug)}`,
+    parseList: d => d.items || (d.data && d.data.items) || [],
+    parseDetail: d => ({ movie: d.movie, episodes: d.episodes || [] }),
+    trust: true
+  },
+  nguonc: {
+    label: "NguonC",
+    list: page => `https://phim.nguonc.com/api/films/the-loai/hoat-hinh?page=${page}`,
+    search: q => `https://phim.nguonc.com/api/films/search?keyword=${encodeURIComponent(q)}`,
+    detail: slug => `https://phim.nguonc.com/api/film/${encodeURIComponent(slug)}`,
+    parseList: d => d.items || (d.data && d.data.items) || [],
+    parseDetail: d => nguoncToCommon(d.movie || {}),
+    trust: true
+  }
+};
 
-/* ---------- helpers ---------- */
+function nguoncToCommon(m) {
+  const cats = m.category ? Object.values(m.category).flatMap(g => g.list || []) : [];
+  const episodes = (m.episodes || []).map(s => ({
+    server_name: s.server_name,
+    server_data: (s.items || []).map(ep => ({ name: ep.name, link_m3u8: ep.m3u8, link_embed: ep.embed }))
+  }));
+  return { movie: { ...m, category: cats, content: m.description, episode_total: m.total_episodes }, episodes };
+}
+
+function loadSource() {
+  try { const s = localStorage.getItem("xp_src"); if (s && (SOURCES[s] || s === "both")) return s; } catch {}
+  return "kkphim";
+}
+const state = {
+  source: loadSource(), movie: null, episodes: [], server: 0, epIdx: -1,
+  bpage: 1, bq: "", heroTimer: null, hls: null, authMode: "login", authMsg: ""
+};
+function src() { return SOURCES[state.source] || SOURCES.kkphim; }
+const ALL_KEYS = Object.keys(SOURCES);
+function activeKeys() {
+  return state.source === "both" ? ALL_KEYS : [SOURCES[state.source] ? state.source : "kkphim"];
+}
+function interleave(lists) {
+  const out = [];
+  const max = Math.max(0, ...lists.map(l => l.length));
+  for (let i = 0; i < max; i++) lists.forEach(l => { if (i < l.length) out.push(l[i]); });
+  return out;
+}
+// Gọi nhiều nguồn song song; nguồn lỗi thì bỏ qua, chỉ báo lỗi khi tất cả đều lỗi
+async function fromSources(build) {
+  const keys = activeKeys();
+  const res = await Promise.allSettled(keys.map(build));
+  const ok = res.filter(r => r.status === "fulfilled").map(r => r.value);
+  if (!ok.length) throw new Error("Không kết nối được nguồn phim");
+  return interleave(ok);
+}
+function setSource(k) {
+  state.source = k;
+  try { localStorage.setItem("xp_src", k); } catch {}
+}
+
+/* ---------- Helpers ---------- */
 async function getJSON(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error("HTTP " + r.status);
@@ -215,383 +344,664 @@ function imgUrl(u) {
   if (!u) return "";
   return u.startsWith("http") ? u : "https://img.phimapi.com/" + u.replace(/^\/+/, "");
 }
+function safeUrl(u) { return imgUrl(u).replace(/["'()\\<>]/g, ""); }
 function esc(s) {
   const d = document.createElement("div");
   d.textContent = s == null ? "" : String(s);
   return d.innerHTML;
 }
-function isAnimation(m) {
-  if (!Array.isArray(m.category)) return true;
-  return m.category.some(c => /hoạt\s*hình/i.test(c.name || ""));
-}
+function attr(s) { return esc(s).replace(/"/g, "&quot;"); }
 function stripHtml(s) { return String(s || "").replace(/<[^>]+>/g, "").trim(); }
+function categoryNames(m) {
+  const c = m.category;
+  if (!c) return [];
+  if (Array.isArray(c)) return c.map(x => x.name || "");
+  return Object.values(c).flatMap(g => (g.list || []).map(x => x.name || ""));
+}
+function isAnimation(m) {
+  return categoryNames(m).some(n => /hoạt\s*hình/i.test(n));
+}
 function errorBox(msg) { return `<div class="error">${esc(msg)}</div>`; }
+function bar(title, right = "") {
+  return `<header class="top"><h1>${esc(title)}</h1>${right}</header>`;
+}
+function homeBar() {
+  return `<header class="top">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></div>
+    <h1>FANIME</h1>
+    <button class="ib right" data-go="#/duyet" aria-label="Tìm kiếm">${ICON.search}</button>
+  </header>`;
+}
 function setTab(name) {
-  document.querySelectorAll("nav.tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("nav.bn button").forEach(b => b.classList.toggle("on", b.dataset.nav === name));
 }
-function favs() { try { return JSON.parse(localStorage.getItem("xp_fav") || "[]"); } catch { return []; } }
-function saveFavs(list) { try { localStorage.setItem("xp_fav", JSON.stringify(list)); } catch {} }
-function isFav(slug) { return favs().some(f => f.slug === slug); }
+function sourceChips() {
+  const keys = [...Object.keys(SOURCES), "both"];
+  const label = k => k === "both" ? "Cả hai" : SOURCES[k].label;
+  return `<div class="seg"><div class="chips">${keys.map(k =>
+    `<button class="${k === state.source ? "on" : ""}" data-setsrc="${k}">${label(k)}</button>`).join("")}</div></div>`;
+}
 
-function posterCard(m, big) {
-  const badge = m.episode_current ? `<span class="ep-badge">${esc(m.episode_current)}</span>` : "";
-  return `<div class="poster" data-slug="${esc(m.slug)}">
-    <img loading="lazy" src="${esc(imgUrl(m.poster_url || m.thumb_url))}" alt="" />
-    ${badge}
-    <div class="shade">${esc(m.name)}</div>
+/* ---------- Lưu trữ cục bộ ---------- */
+function readList(key) { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; } }
+function writeList(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+const favs = () => readList("xp_fav");
+const hist = () => readList("xp_hist");
+const isFav = slug => favs().some(f => f.slug === slug);
+function toggleFav(m) {
+  let l = favs();
+  if (isFav(m.slug)) l = l.filter(f => f.slug !== m.slug);
+  else l.unshift({ slug: m.slug, name: m.name, poster_url: m.poster_url, thumb_url: m.thumb_url, src: m.src || state.source });
+  writeList("xp_fav", l);
+  if (isFav(m.slug)) pushItem("favorites", m); else cloudDelete(m);
+  return isFav(m.slug);
+}
+function addHist(m) {
+  const l = hist().filter(h => h.slug !== m.slug);
+  l.unshift({ slug: m.slug, name: m.name, poster_url: m.poster_url, thumb_url: m.thumb_url, src: m.src || state.source });
+  writeList("xp_hist", l.slice(0, 100));
+  pushItem("history", m);
+}
+
+/* ---------- Thẻ phim ---------- */
+function posterCard(m, s) {
+  return `<div class="card poster" data-slug="${attr(m.slug)}" data-src="${attr(s || m.src || state.source)}">
+    <div class="pic">
+      <img loading="lazy" src="${attr(imgUrl(m.poster_url || m.thumb_url))}" alt="" />
+      ${m.episode_current ? `<span class="badge">${esc(m.episode_current)}</span>` : ""}
+    </div>
+    <div class="t">${esc(m.name)}</div>
+    <div class="s">${esc(m.year || "")}</div>
   </div>`;
 }
-function heroCard(m) {
-  return `<div class="hero-card" data-slug="${esc(m.slug)}">
-    <img loading="lazy" src="${esc(imgUrl(m.thumb_url || m.poster_url))}" alt="" />
-    <div class="shade"><b>${esc(m.name)}</b></div>
+function wideCard(m, s) {
+  return `<div class="card wide" data-slug="${attr(m.slug)}" data-src="${attr(s || m.src || state.source)}">
+    <div class="pic">
+      <img loading="lazy" src="${attr(imgUrl(m.thumb_url || m.poster_url))}" alt="" />
+      ${m.episode_current ? `<span class="badge">${esc(m.episode_current)}</span>` : ""}
+    </div>
+    <div class="t">${esc(m.name)}</div>
+    <div class="s">${esc(m.year || "")}</div>
   </div>`;
 }
-
-/* ---------- Home ---------- */
-const SOURCES = {
-  kkphim: {
-    label: "KKPhim",
-    list: page => `${API}/v1/api/danh-sach/hoat-hinh?page=${page}`,
-    search: q => `${API}/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=30`,
-    detail: slug => `${API}/phim/${encodeURIComponent(slug)}`,
-    parseList: d => d.items || (d.data && d.data.items) || [],
-    parseDetail: d => ({ movie: d.movie, episodes: d.episodes || [] })
-  },
-  nguonc: {
-    label: "NguonC",
-    list: page => `https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=${page}`,
-    search: q => `https://phim.nguonc.com/api/films/search?keyword=${encodeURIComponent(q)}`,
-    detail: slug => `https://phim.nguonc.com/api/film/${encodeURIComponent(slug)}`,
-    parseList: d => d.items || (d.data && d.data.items) || [],
-    parseDetail: d => nguoncToCommon(d.movie || {})
-  }
-};
-function src() { return SOURCES[state.source] || SOURCES.kkphim; }
-
-// Chuyển dữ liệu NguonC về cùng cấu trúc KKPhim để phần giao diện dùng chung
-function nguoncToCommon(m) {
-  const cats = m.category ? Object.values(m.category).flatMap(g => g.list || []) : [];
-  const episodes = (m.episodes || []).map(s => ({
-    server_name: s.server_name,
-    server_data: (s.items || []).map(ep => ({ name: ep.name, link_m3u8: ep.m3u8, link_embed: ep.embed }))
-  }));
-  return {
-    movie: { ...m, category: cats, content: m.description, episode_total: m.total_episodes },
-    episodes
-  };
+function skeletonCards(n, kind) {
+  return Array.from({ length: n }, () =>
+    `<div class="card ${kind}"><div class="pic sk"></div><div class="sk" style="height:11px;margin-top:9px;width:82%"></div></div>`).join("");
 }
 
+/* ---------- Trang chủ ---------- */
 async function loadPage(page) {
-  const data = await getJSON(src().list(page));
-  return src().parseList(data).filter(isAnimation);
+  return fromSources(async k => {
+    const S = SOURCES[k];
+    const items = S.parseList(await getJSON(S.list(page)));
+    return (S.trust ? items : items.filter(isAnimation)).map(m => ({ ...m, src: k }));
+  });
+}
+
+function heroHTML(items) {
+  if (!items.length) return "";
+  return `<section class="hero">
+    <div class="hero-track" id="heroTrack">${items.map(m => `
+      <div class="slide">
+        <div class="bg" style="background-image:url('${safeUrl(m.thumb_url || m.poster_url)}')"></div>
+        <div class="info">
+          <div class="tags">${esc(m.year || "")}${m.episode_current ? " · " + esc(m.episode_current) : ""}</div>
+          <h2>${esc(m.name)}</h2>
+          <p>${esc(stripHtml(m.content)) || esc(m.origin_name || "")}</p>
+          <div class="hero-btns">
+            <button class="btn btn-acc" data-slug="${attr(m.slug)}" data-src="${attr(m.src || state.source)}">${ICON.play}Xem ngay</button>
+            <button class="btn-sq ${isFav(m.slug) ? "on" : ""}" data-fav="${attr(m.slug)}" data-name="${attr(m.name)}" data-thumb="${attr(m.thumb_url || "")}" data-poster="${attr(m.poster_url || "")}" data-src="${attr(m.src || state.source)}" aria-label="Yêu thích">${ICON.bookmark}</button>
+          </div>
+        </div>
+      </div>`).join("")}
+    </div>
+    <div class="dots" id="dots">${items.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>
+  </section>`;
+}
+
+function railHTML(title, items, kind) {
+  if (!items.length) return "";
+  return `<section class="row"><h3>${esc(title)}</h3>
+    <div class="rail">${items.map(m => kind === "wide" ? wideCard(m) : posterCard(m)).join("")}</div>
+  </section>`;
+}
+
+function initHero() {
+  const track = document.getElementById("heroTrack");
+  if (!track) return;
+  const slides = [...track.children];
+  const dots = [...document.getElementById("dots").children];
+  let idx = 0, touching = false;
+
+  const mark = i => {
+    idx = i;
+    slides.forEach((s, k) => s.classList.toggle("active", k === i));
+    dots.forEach((d, k) => d.classList.toggle("on", k === i));
+  };
+  mark(0);
+
+  track.addEventListener("scroll", () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    if (i !== idx && i >= 0 && i < slides.length) mark(i);
+  }, { passive: true });
+  track.addEventListener("touchstart", () => touching = true, { passive: true });
+  track.addEventListener("touchend", () => touching = false, { passive: true });
+
+  clearInterval(state.heroTimer);
+  state.heroTimer = setInterval(() => {
+    if (document.hidden || touching) return;
+    const next = (idx + 1) % slides.length;
+    track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
+  }, 6000);
 }
 
 async function viewHome() {
-  app.innerHTML = `
-    <header class="topbar"><h1>Khám phá</h1>
-      <button class="icon-btn" data-go="#/tim" aria-label="Tìm kiếm">${ICONS.search}</button>
-    </header>
-    <div class="status">Đang tải...</div>`;
+  app.innerHTML = `<div class="view">${homeBar()}
+    <div class="hero"><div class="sk" style="height:460px;border-radius:0"></div></div>
+    <div class="row"><h3><span class="sk" style="display:inline-block;width:140px;height:16px"></span></h3>
+      <div class="rail">${skeletonCards(4, "wide")}</div></div>
+    <div class="row"><h3><span class="sk" style="display:inline-block;width:120px;height:16px"></span></h3>
+      <div class="rail">${skeletonCards(5, "poster")}</div></div>
+  </div>`;
   try {
-    const items = await loadPage(1);
-    state.page = 1;
-    state.hero = items.slice(0, 6);
-    state.items = items.slice(6);
-    app.innerHTML = `
-      <header class="topbar"><h1>Khám phá</h1>
-        <button class="icon-btn" data-go="#/tim" aria-label="Tìm kiếm">${ICONS.search}</button>
-      </header>
-      <div class="servers">${Object.keys(SOURCES).map(k =>
-        `<button class="chip-btn ${k === state.source ? "on" : ""}" data-src="${k}">${SOURCES[k].label}</button>`).join("")}</div>
-      <section class="section">
-        <div class="section-head"><h2>Mới cập nhật</h2></div>
-        <div class="carousel">${state.hero.map(heroCard).join("")}</div>
-      </section>
-      <section class="section">
-        <div class="section-head"><h2>Đề xuất</h2></div>
-        <div class="grid" id="grid">${state.items.map(m => posterCard(m)).join("")}</div>
-        <button class="more" id="more">Xem thêm</button>
-      </section>`;
+    const [p1, p2] = await Promise.all([loadPage(1), loadPage(2)]);
+    app.innerHTML = `<div class="view">${homeBar()}
+      ${heroHTML(p1.slice(0, 5))}
+      ${railHTML("Mới cập nhật", p1.slice(5), "wide")}
+      ${railHTML("Hoạt hình đề xuất", p2, "poster")}
+      <div style="height:12px"></div>
+    </div>`;
+    initHero();
   } catch (e) {
-    app.innerHTML = `<header class="topbar"><h1>Khám phá</h1></header>` + errorBox("Không tải được danh sách phim. " + e.message);
+    app.innerHTML = `<div class="view">${homeBar()}${errorBox("Không tải được phim. " + e.message)}</div>`;
   }
 }
 
-async function loadMore() {
-  const btn = document.getElementById("more");
-  btn.textContent = "Đang tải...";
-  try {
-    state.page++;
-    const items = await loadPage(state.page);
-    document.getElementById("grid").insertAdjacentHTML("beforeend", items.map(m => posterCard(m)).join(""));
-    btn.textContent = "Xem thêm";
-  } catch (e) {
-    state.page--;
-    btn.textContent = "Thử lại";
-  }
-}
-
-/* ---------- Search ---------- */
-function viewSearch(q) {
-  app.innerHTML = `
-    <header class="topbar"><h1>Tìm kiếm</h1></header>
-    <form class="searchbar" id="sf">
-      ${ICONS.search}
-      <input id="sq" type="search" placeholder="Tên phim..." autocomplete="off" value="${esc(q)}" />
+/* ---------- Duyệt / tìm kiếm ---------- */
+function viewBrowse(q) {
+  state.bq = q || "";
+  state.bpage = 1;
+  app.innerHTML = `<div class="view">${bar("Duyệt")}
+    <form class="search" id="sf">${ICON.search}
+      <input id="sq" type="search" placeholder="Tìm phim hoạt hình..." value="${attr(q)}" autocomplete="off" />
     </form>
-    <div id="results">${q ? '<div class="status">Đang tìm...</div>' : '<div class="status">Nhập tên phim để tìm</div>'}</div>`;
-  const sf = document.getElementById("sf");
-  sf.addEventListener("submit", e => {
-    e.preventDefault();
-    const v = document.getElementById("sq").value.trim();
-    location.hash = v ? "#/tim?q=" + encodeURIComponent(v) : "#/tim";
-  });
-  if (q) runSearch(q);
-  else document.getElementById("sq").focus();
+    <div id="bres"><div class="grid">${skeletonCards(9, "poster")}</div></div>
+  </div>`;
+  renderBrowse(true);
 }
 
-async function runSearch(q) {
-  const box = document.getElementById("results");
+async function fetchBrowse() {
+  if (state.bq) {
+    const q = state.bq;
+    return fromSources(async k => {
+      const S = SOURCES[k];
+      const items = S.parseList(await getJSON(S.search(q)));
+      return items.filter(isAnimation).map(m => ({ ...m, src: k }));
+    });
+  }
+  return loadPage(state.bpage);
+}
+
+async function renderBrowse(reset) {
+  const box = document.getElementById("bres");
+  if (!box) return;
+  const more = document.getElementById("bmore");
+  if (more) more.textContent = "Đang tải...";
   try {
-    const data = await getJSON(src().search(q));
-    const all = src().parseList(data);
-    const items = all.filter(isAnimation);
-    box.innerHTML = items.length
-      ? `<div class="grid" style="padding-top:4px">${items.map(m => posterCard(m)).join("")}</div>`
-      : `<div class="status">Không tìm thấy phim nào.</div>`;
+    const items = await fetchBrowse();
+    if (reset) {
+      box.innerHTML = items.length
+        ? `<div class="grid" id="bgrid">${items.map(m => posterCard(m)).join("")}</div>${state.bq ? "" : '<button class="more" id="bmore">Xem thêm</button>'}`
+        : `<div class="status">Không có kết quả.</div>`;
+    } else {
+      document.getElementById("bgrid").insertAdjacentHTML("beforeend", items.map(m => posterCard(m)).join(""));
+      const b = document.getElementById("bmore");
+      if (b) b.textContent = items.length ? "Xem thêm" : "Hết phim";
+      if (!items.length && b) b.remove();
+    }
   } catch (e) {
-    box.innerHTML = errorBox("Tìm kiếm thất bại. " + e.message);
+    if (!reset) state.bpage--;
+    box.insertAdjacentHTML("beforeend", errorBox("Không tải được. " + e.message));
+    const b = document.getElementById("bmore");
+    if (b) b.textContent = "Thử lại";
   }
 }
 
-/* ---------- Favorites ---------- */
-function viewFav() {
-  const list = favs();
-  app.innerHTML = `
-    <header class="topbar"><h1>Yêu thích</h1></header>
-    ${list.length
-      ? `<div class="grid">${list.map(m => posterCard(m)).join("")}</div>`
-      : `<div class="empty-fav">Chưa có phim nào.<br>Bấm "Theo dõi" trong trang phim để lưu vào đây.</div>`}`;
+/* ---------- Tài khoản, đồng bộ ---------- */
+const ACC_TABS = [["tai-khoan", "Tài khoản"], ["yeu-thich", "Yêu thích"], ["lich-su", "Lịch sử"]];
+const keyOf = m => m.slug + "|" + (m.src || "kkphim");
+
+function session() { try { return JSON.parse(localStorage.getItem("xp_session") || "null"); } catch { return null; } }
+function saveSession(s) { try { s ? localStorage.setItem("xp_session", JSON.stringify(s)) : localStorage.removeItem("xp_session"); } catch {} }
+function clearLocalLists() { try { localStorage.removeItem("xp_fav"); localStorage.removeItem("xp_hist"); } catch {} }
+
+function authError(msg) {
+  if (/Invalid login/i.test(msg)) return "Sai email hoặc mật khẩu.";
+  if (/already (been )?registered/i.test(msg)) return "Email này đã được đăng ký.";
+  if (/rate limit|too many/i.test(msg)) return "Thao tác quá nhanh, thử lại sau ít phút.";
+  return msg;
+}
+
+async function authReq(path, body) {
+  const r = await fetch(SUPA.url + path, {
+    method: "POST",
+    headers: { apikey: SUPA.key, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(authError(j.msg || j.error_description || j.message || "Lỗi " + r.status));
+  return j;
+}
+
+function normSession(j, email) {
+  return {
+    access_token: j.access_token,
+    refresh_token: j.refresh_token,
+    expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
+    email: (j.user && j.user.email) || email || ""
+  };
+}
+
+async function freshToken() {
+  const s = session();
+  if (!s || !CLOUD()) return null;
+  if (s.expires_at && Date.now() / 1000 < s.expires_at - 60) return s.access_token;
+  try {
+    const j = await authReq("/auth/v1/token?grant_type=refresh_token", { refresh_token: s.refresh_token });
+    saveSession(normSession(j, s.email));
+    return j.access_token;
+  } catch {
+    saveSession(null);
+    return null;
+  }
+}
+
+async function rest(method, path, body) {
+  const t = await freshToken();
+  if (!t) return null;
+  const r = await fetch(`${SUPA.url}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: SUPA.key,
+      Authorization: "Bearer " + t,
+      "Content-Type": "application/json",
+      ...(method === "POST" ? { Prefer: "resolution=merge-duplicates,return=minimal" } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) throw new Error("Đồng bộ lỗi " + r.status);
+  return method === "GET" ? r.json() : null;
+}
+
+async function pushItem(table, m) {
+  if (!CLOUD() || !session()) return;
+  const row = {
+    slug: m.slug, name: m.name, poster_url: m.poster_url || null,
+    thumb_url: m.thumb_url || null, src: m.src || "kkphim"
+  };
+  if (table === "history") row.watched_at = new Date().toISOString();
+  rest("POST", `${table}?on_conflict=user_id,slug,src`, row).catch(() => {});
+}
+
+function cloudDelete(m) {
+  if (!CLOUD() || !session()) return;
+  rest("DELETE", `favorites?slug=eq.${encodeURIComponent(m.slug)}&src=eq.${encodeURIComponent(m.src || "kkphim")}`).catch(() => {});
+}
+
+function mergeInto(key, remote, table) {
+  const map = new Map(remote.map(r => [keyOf(r), r]));
+  readList(key).forEach(l => {
+    const k = keyOf(l);
+    if (!map.has(k)) { map.set(k, l); pushItem(table, l); }
+  });
+  writeList(key, [...map.values()].slice(0, key === "xp_hist" ? 100 : 500));
+}
+
+async function syncDown() {
+  if (!CLOUD() || !session()) return;
+  const [rf, rh] = await Promise.all([
+    rest("GET", "favorites?select=slug,name,poster_url,thumb_url,src&order=created_at.desc"),
+    rest("GET", "history?select=slug,name,poster_url,thumb_url,src&order=watched_at.desc&limit=100")
+  ]);
+  mergeInto("xp_fav", rf || [], "favorites");
+  mergeInto("xp_hist", rh || [], "history");
+}
+
+async function submitAuth(form) {
+  const email = form.email.value.trim();
+  const password = form.password.value;
+  state.authMsg = state.authMode === "register" ? "Đang tạo tài khoản..." : "Đang đăng nhập...";
+  viewAccount("tai-khoan");
+  try {
+    if (state.authMode === "register") {
+      const j = await authReq("/auth/v1/signup", { email, password });
+      if (j.access_token) {
+        saveSession(normSession(j, email));
+        await syncDown();
+        state.authMsg = "Đã tạo tài khoản và đồng bộ dữ liệu.";
+      } else {
+        state.authMsg = "Đã gửi email xác nhận. Hãy xác nhận rồi đăng nhập.";
+        state.authMode = "login";
+      }
+    } else {
+      const j = await authReq("/auth/v1/token?grant_type=password", { email, password });
+      saveSession(normSession(j, email));
+      await syncDown();
+      state.authMsg = "";
+    }
+  } catch (e) {
+    state.authMsg = e.message;
+  }
+  viewAccount("tai-khoan");
+}
+
+function accountPanel() {
+  const s = session();
+  const notice = CLOUD() ? "" : `<div class="notice">Chưa cấu hình máy chủ đồng bộ, nên đăng ký và đăng nhập đang tắt. Dữ liệu vẫn lưu trên thiết bị này.</div>`;
+  let acc;
+  if (s) {
+    acc = `<div class="acc-card">
+        <div class="av">${esc((s.email || "?").charAt(0).toUpperCase())}</div>
+        <div><b>${esc(s.email || "")}</b><small>Đã đăng nhập · đồng bộ giữa các thiết bị</small></div>
+      </div>
+      <div class="acc-btns">
+        <button class="btn btn-acc" id="syncBtn">Đồng bộ ngay</button>
+        <button class="btn" id="logoutBtn" style="background:var(--card-2)">Đăng xuất</button>
+      </div>`;
+  } else {
+    const login = state.authMode !== "register";
+    const msgClass = state.authMsg.startsWith("Đã") ? "auth-msg ok" : "auth-msg";
+    acc = `<div class="acc-card"><div>
+        <b>${login ? "Đăng nhập" : "Tạo tài khoản"}</b>
+        <small>${login ? "Đăng nhập để xem yêu thích và lịch sử trên mọi thiết bị." : "Tạo tài khoản để đồng bộ dữ liệu giữa các thiết bị."}</small>
+      </div></div>
+      <form id="authForm" class="auth">
+        <input type="email" name="email" placeholder="Email" required autocomplete="email" ${CLOUD() ? "" : "disabled"} />
+        <input type="password" name="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" required minlength="6"
+          autocomplete="${login ? "current-password" : "new-password"}" ${CLOUD() ? "" : "disabled"} />
+        <button class="btn btn-acc" type="submit" ${CLOUD() ? "" : "disabled"}>${login ? "Đăng nhập" : "Đăng ký"}</button>
+        <div class="${msgClass}">${esc(state.authMsg)}</div>
+      </form>
+      <button class="switch" data-auth-mode="${login ? "register" : "login"}">${login ? "Chưa có tài khoản? Đăng ký" : "Đã có tài khoản? Đăng nhập"}</button>`;
+  }
+  return `<div class="acc-panel">
+    ${notice}
+    ${acc}
+    <div class="sec-title"><h3>Nguồn phim</h3></div>
+    ${sourceChips()}
+    <div class="sec-title"><h3>Dữ liệu trên thiết bị</h3></div>
+    <div style="padding:0 14px"><div class="info-list">
+      <div><span>Phim yêu thích</span><span>${favs().length}</span></div>
+      <div><span>Phim đã xem</span><span>${hist().length}</span></div>
+    </div>
+    <button class="btn" id="clearData" style="width:100%;margin-top:16px;background:var(--card-2)">Xoá dữ liệu trên thiết bị</button></div>
+  </div>`;
+}
+
+function viewAccount(v) {
+  const t = ACC_TABS.some(x => x[0] === v) ? v : "tai-khoan";
+  const seg = `<div class="seg"><div class="chips">${ACC_TABS.map(([k, l]) =>
+    `<button class="${k === t ? "on" : ""}" data-list="${k}">${l}</button>`).join("")}</div></div>`;
+  let body;
+  if (t === "tai-khoan") {
+    body = accountPanel();
+  } else {
+    const list = t === "yeu-thich" ? favs() : hist();
+    body = list.length
+      ? `<div class="grid">${list.map(m => posterCard(m, m.src)).join("")}</div>`
+      : `<div class="status">${t === "yeu-thich" ? "Chưa có phim yêu thích.<br>Bấm biểu tượng đánh dấu trên phim để lưu." : "Chưa có lịch sử xem."}</div>`;
+  }
+  app.innerHTML = `<div class="view">${bar("Tài khoản")}${seg}${body}<div style="height:16px"></div></div>`;
 }
 
 /* ---------- Player ---------- */
 function destroyPlayer() {
-  if (hls) { hls.destroy(); hls = null; }
+  if (state.hls) { state.hls.destroy(); state.hls = null; }
 }
 
-function playEpisode(ep) {
+function playEpisode(ep, title) {
   const box = document.getElementById("player");
   if (!box) return;
   destroyPlayer();
-  const m3u8 = ep.link_m3u8;
-  const embed = ep.link_embed;
+  const m3u8 = ep.link_m3u8, embed = ep.link_embed;
   const canNative = document.createElement("video").canPlayType("application/vnd.apple.mpegurl");
 
   if (m3u8 && window.Hls && Hls.isSupported()) {
     box.innerHTML = `<video controls autoplay playsinline></video>`;
-    hls = new Hls();
-    hls.loadSource(m3u8);
-    hls.attachMedia(box.querySelector("video"));
+    state.hls = new Hls();
+    state.hls.loadSource(m3u8);
+    state.hls.attachMedia(box.querySelector("video"));
   } else if (m3u8 && canNative) {
-    box.innerHTML = `<video controls autoplay playsinline src="${esc(m3u8)}"></video>`;
+    box.innerHTML = `<video controls autoplay playsinline src="${attr(m3u8)}"></video>`;
   } else if (embed) {
-    box.innerHTML = `<iframe src="${esc(embed)}" allowfullscreen allow="autoplay; fullscreen"></iframe>`;
+    box.innerHTML = `<iframe src="${attr(embed)}" allowfullscreen allow="autoplay; fullscreen"></iframe>`;
   } else {
-    box.innerHTML = `<div class="ph">Tập này chưa có nguồn phát</div>`;
+    box.innerHTML = `<div class="ph-bg"></div><div class="status" style="position:absolute;inset:0;display:grid;place-items:center;z-index:2">Tập này chưa có nguồn phát</div>`;
   }
+  const now = document.getElementById("now");
+  if (now) now.textContent = title;
 }
 
-/* ---------- Detail ---------- */
-async function viewDetail(slug, source) {
-  if (source && SOURCES[source]) state.source = source;
+/* ---------- Chi tiết ---------- */
+async function viewDetail(slug, s) {
   destroyPlayer();
-  app.innerHTML = `<div class="status">Đang tải phim...</div>`;
+  state.server = 0; state.epIdx = -1;
+  app.innerHTML = `<div class="view"><div class="player-box sk" style="border-radius:0"></div>
+    <div class="d-body"><div class="sk" style="height:26px;width:70%;margin-top:6px"></div></div></div>`;
   try {
-    const data = src().parseDetail(await getJSON(src().detail(slug)));
+    const key = SOURCES[s] ? s : (SOURCES[state.source] ? state.source : "kkphim");
+    const S = SOURCES[key];
+    const data = S.parseDetail(await getJSON(S.detail(slug)));
     const m = data.movie;
     if (!m) throw new Error("Không tìm thấy phim");
+    m.src = key;
     state.movie = m;
     state.episodes = data.episodes || [];
-    state.server = 0;
-    state.epIdx = -1;
+    addHist(m);
 
-    const cats = (m.category || []).slice(0, 4).map(c => `<span class="pill">${esc(c.name)}</span>`).join("");
+    const cats = (m.category || []).slice(0, 4).map(c => esc(c.name)).join(" · ");
     const countries = (m.country || []).map(c => c.name).join(", ");
-    const favOn = isFav(m.slug);
-    const cover = imgUrl(m.poster_url || m.thumb_url);
+    const fav = isFav(m.slug);
 
-    app.innerHTML = `
-      <div class="backdrop"><img src="${esc(cover)}" alt="" /></div>
-      <div class="d-top">
-        <button class="icon-btn" data-go="#/" aria-label="Quay lại">${ICONS.back}</button>
-        <button class="icon-btn" id="shareBtn" aria-label="Chia sẻ">${ICONS.share}</button>
+    app.innerHTML = `<div class="view">
+      <div class="player-box" id="player">
+        <div class="ph-bg" style="background-image:url('${safeUrl(m.thumb_url || m.poster_url)}')"></div>
+        <button class="bigplay" id="bigPlay" aria-label="Phát">${ICON.play}</button>
+        <button class="d-back" data-go="#/" aria-label="Quay lại">${ICON.back}</button>
       </div>
-      <div class="detail-wrap">
-        <div id="player" class="player"><div class="ph">Chọn tập để phát</div></div>
-        <div class="d-head">
-          <div class="cover"><img src="${esc(cover)}" alt="" /></div>
-          <div class="d-info">
-            <h1>${esc(m.name)}</h1>
-            <div class="sub">${esc(m.origin_name || "")}</div>
-            <div>${m.year ? `<span class="pill">${esc(m.year)}</span>` : ""}${cats}</div>
-            <div class="status-line">${esc(m.episode_current || "")}</div>
-          </div>
+      <div class="d-body">
+        <h2 class="d-title">${esc(m.name)}</h2>
+        <div class="d-meta">
+          ${m.year ? `<b>${esc(m.year)}</b>` : ""}
+          ${m.episode_current ? `<span>${esc(m.episode_current)}</span>` : ""}
+          ${cats ? `<span>${cats}</span>` : ""}
+          ${m.quality ? `<span>${esc(m.quality)}</span>` : ""}
         </div>
-        <div class="actions">
-          <button class="btn-main" id="startBtn" ${state.episodes.length ? "" : "disabled"}>${ICONS.play}Xem ngay</button>
-          <button class="btn-round ${favOn ? "on" : ""}" id="favBtn" aria-pressed="${favOn}">${ICONS.heart}<span>${favOn ? "Đã theo dõi" : "Theo dõi"}</span></button>
+        <div class="d-actions">
+          <button class="btn btn-acc" id="playBtn">${ICON.play}Xem ngay</button>
+          <button class="btn-sq ${fav ? "on" : ""}" id="favBtn" aria-label="Yêu thích">${ICON.bookmark}</button>
+          <button class="btn-sq" id="shareBtn" aria-label="Chia sẻ">${ICON.share}</button>
         </div>
-        <div class="tabs">
-          <button class="on" data-tab-panel="ep">Tập phim</button>
-          <button data-tab-panel="info">Chi tiết</button>
+        <div class="now" id="now"></div>
+
+        <div id="nextBox"></div>
+
+        <div class="sec-title"><h3>Tập phim</h3><small>${esc(m.episode_current || "")}</small></div>
+        ${state.episodes.length
+          ? `${state.episodes.length > 1 ? `<div class="srv chips">${state.episodes.map((s, i) =>
+              `<button class="${i ? "" : "on"}" data-server="${i}">${esc(s.server_name || "Nguồn " + (i + 1))}</button>`).join("")}</div>` : ""}
+             <div class="rail" id="eps" style="padding:0"></div>`
+          : `<div class="status" style="padding:12px 0;text-align:left">Chưa có tập nào.</div>`}
+
+        <div class="sec-title"><h3>Giới thiệu</h3></div>
+        <div class="desc">
+          <p id="desc">${esc(stripHtml(m.content))}</p>
+          <button id="descBtn">Xem thêm</button>
         </div>
-        <div class="panel" id="panel-ep">
-          ${state.episodes.length > 1 ? `<div class="servers">${state.episodes.map((s, i) =>
-            `<button class="chip-btn ${i === 0 ? "on" : ""}" data-server="${i}">${esc(s.server_name || "Nguồn " + (i + 1))}</button>`).join("")}</div>` : ""}
-          <div class="ep-head"><span>Danh sách tập</span><small>${esc(m.episode_current || "")}</small></div>
-          <div class="eps" id="eps"></div>
-          <div class="desc" style="margin-top:20px">
-            <p id="desc">${esc(stripHtml(m.content))}</p>
-            <button id="descBtn">Xem thêm</button>
-          </div>
+
+        <div class="sec-title"><h3>Thông tin</h3></div>
+        <div class="info-list">
+          ${m.year ? `<div><span>Năm</span><span>${esc(m.year)}</span></div>` : ""}
+          ${countries ? `<div><span>Quốc gia</span><span>${esc(countries)}</span></div>` : ""}
+          ${m.episode_total ? `<div><span>Số tập</span><span>${esc(m.episode_total)}</span></div>` : ""}
+          ${m.quality ? `<div><span>Chất lượng</span><span>${esc(m.quality)}</span></div>` : ""}
+          ${m.lang ? `<div><span>Ngôn ngữ</span><span>${esc(m.lang)}</span></div>` : ""}
         </div>
-        <div class="panel" id="panel-info" hidden>
-          <div class="info-rows">
-            ${m.year ? `<div><span>Năm</span><span>${esc(m.year)}</span></div>` : ""}
-            ${countries ? `<div><span>Quốc gia</span><span>${esc(countries)}</span></div>` : ""}
-            ${m.episode_total ? `<div><span>Số tập</span><span>${esc(m.episode_total)}</span></div>` : ""}
-            ${m.quality ? `<div><span>Chất lượng</span><span>${esc(m.quality)}</span></div>` : ""}
-            ${m.lang ? `<div><span>Ngôn ngữ</span><span>${esc(m.lang)}</span></div>` : ""}
-          </div>
-        </div>
-      </div>`;
+        <div style="height:24px"></div>
+      </div>
+    </div>`;
 
     renderEpisodes();
-    document.title = m.name + " · Xem Phim";
+    document.title = m.name + " · FANIME";
   } catch (e) {
-    app.innerHTML = `<div class="d-top"><button class="icon-btn" data-go="#/" aria-label="Quay lại">${ICONS.back}</button></div>` +
-      `<div style="height:70px"></div>` + errorBox("Không tải được phim. " + e.message);
+    app.innerHTML = `<div class="view"><button class="d-back" style="position:fixed" data-go="#/">${ICON.back}</button>
+      <div style="height:80px"></div>${errorBox("Không tải được phim. " + e.message)}</div>`;
   }
 }
 
 function renderEpisodes() {
   const box = document.getElementById("eps");
   if (!box) return;
-  const list = (state.episodes[state.server] && state.episodes[state.server].server_data) || [];
+  const server = state.episodes[state.server];
+  const list = (server && server.server_data) || [];
   box.innerHTML = list.length
-    ? list.map((ep, j) => `<button class="ep ${j === state.epIdx ? "on" : ""}" data-ep="${j}">${esc(ep.name)}</button>`).join("")
-    : `<div class="status" style="padding:12px 0">Chưa có tập nào.</div>`;
-  document.querySelectorAll(".servers .chip-btn").forEach((b, i) => b.classList.toggle("on", i === state.server));
+    ? list.map((ep, j) => `<button class="epc ${j === state.epIdx ? "on" : ""}" data-ep="${j}">
+        <span class="n">${esc(ep.name)}</span>
+        <span class="l">${esc(server.server_name || "")}</span></button>`).join("")
+    : `<div class="status" style="padding:12px 0;text-align:left">Chưa có tập nào.</div>`;
+  document.querySelectorAll("[data-server]").forEach((b, i) => b.classList.toggle("on", i === state.server));
+  renderNext();
+}
+
+function renderNext() {
+  const box = document.getElementById("nextBox");
+  if (!box) return;
+  const list = (state.episodes[state.server] && state.episodes[state.server].server_data) || [];
+  const j = state.epIdx + 1;
+  if (state.epIdx < 0 || j >= list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="sec-title" style="margin-top:4px"><h3>Tập tiếp theo</h3></div>
+    <div class="next" data-ep="${j}"><div class="nb">${esc(list[j].name)}</div>
+      <div><b>Tập ${esc(list[j].name)}</b><small>Nhấn để xem</small></div></div>`;
 }
 
 function selectEpisode(j) {
   const list = state.episodes[state.server].server_data;
   state.epIdx = j;
   renderEpisodes();
-  playEpisode(list[j]);
+  playEpisode(list[j], `${state.movie.name} · Tập ${list[j].name}`);
   document.getElementById("player").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function playCurrent() {
+  const list = state.episodes[state.server] && state.episodes[state.server].server_data;
+  if (list && list.length) selectEpisode(state.epIdx >= 0 ? state.epIdx : 0);
 }
 
 /* ---------- Router ---------- */
 function route() {
   const h = location.hash || "#/";
-  let m;
-  const sm = h.match(/^#\/phim\/([^?]+)(?:\?s=(\w+))?/);
-  if (sm) {
-    setTab("home");
-    return viewDetail(decodeURIComponent(sm[1]), sm[2] || state.source);
-  }
-  if (h.startsWith("#/tim")) {
-    setTab("search");
-    const q = new URLSearchParams(h.split("?")[1] || "").get("q") || "";
-    viewSearch(q);
-    if (q) document.title = "Tìm: " + q + " · Xem Phim";
-    return;
-  }
-  if (h.startsWith("#/yeu-thich") || h.startsWith("#/fav")) {
-    setTab("fav");
-    return viewFav();
-  }
-  setTab("home");
-  document.title = "Xem Phim";
+  clearInterval(state.heroTimer);
   destroyPlayer();
+  const qs = new URLSearchParams(h.split("?")[1] || "");
+
+  const sm = h.match(/^#\/phim\/([^?]+)(?:\?s=(\w+))?/);
+  if (sm) { setTab("home"); return viewDetail(decodeURIComponent(sm[1]), sm[2]); }
+  if (h.startsWith("#/duyet")) { setTab("browse"); return viewBrowse(qs.get("q") || ""); }
+  if (h.startsWith("#/danh-sach")) { location.hash = "#/tai-khoan?v=yeu-thich"; return; }
+  if (h.startsWith("#/tai-khoan")) { setTab("settings"); return viewAccount(qs.get("v") || "tai-khoan"); }
+  setTab("home");
+  document.title = "FANIME";
   return viewHome();
 }
 
-/* ---------- Events (delegated) ---------- */
-document.querySelectorAll("nav.tabbar button").forEach(b =>
-  b.addEventListener("click", () => {
-    const t = b.dataset.tab;
-    location.hash = t === "home" ? "#/" : t === "fav" ? "#/yeu-thich" : "#/tim";
-  }));
+/* ---------- Sự kiện ---------- */
+const NAV = { home: "#/", browse: "#/duyet", lists: "#/danh-sach", settings: "#/tai-khoan" };
 
-app.addEventListener("click", e => {
-  const go = e.target.closest("[data-go]");
-  if (go) { if (go.dataset.go === "#/" && history.length > 1 && location.hash.startsWith("#/phim")) history.back(); else location.hash = go.dataset.go; return; }
+document.addEventListener("click", e => {
+  const t = e.target;
+  const nav = t.closest("[data-nav]");
+  if (nav) { location.hash = NAV[nav.dataset.nav]; return; }
 
-  const srcBtn = e.target.closest("[data-src]");
-  if (srcBtn) { state.source = srcBtn.dataset.src; state.page = 1; viewHome(); return; }
+  const setsrc = t.closest("[data-setsrc]");
+  if (setsrc) { setSource(setsrc.dataset.setsrc); route(); return; }
 
-  const card = e.target.closest("[data-slug]");
-  if (card) { location.hash = "#/phim/" + card.dataset.slug + "?s=" + state.source; return; }
+  const list = t.closest("[data-list]");
+  if (list) { location.hash = "#/tai-khoan?v=" + list.dataset.list; return; }
 
-  if (e.target.closest("#more")) return loadMore();
+  const go = t.closest("[data-go]");
+  if (go) { location.hash = go.dataset.go; return; }
 
-  const ep = e.target.closest("[data-ep]");
-  if (ep) return selectEpisode(+ep.dataset.ep);
+  if (t.closest("#bmore")) { state.bpage++; renderBrowse(false); return; }
 
-  const sv = e.target.closest("[data-server]");
-  if (sv) { state.server = +sv.dataset.server; state.epIdx = -1; renderEpisodes(); return; }
-
-  const tab = e.target.closest("[data-tab-panel]");
-  if (tab) {
-    const which = tab.dataset.tabPanel;
-    document.querySelectorAll("[data-tab-panel]").forEach(b => b.classList.toggle("on", b === tab));
-    document.getElementById("panel-ep").hidden = which !== "ep";
-    document.getElementById("panel-info").hidden = which !== "info";
+  const fav = t.closest("[data-fav]");
+  if (fav) {
+    const on = toggleFav({ slug: fav.dataset.fav, name: fav.dataset.name, thumb_url: fav.dataset.thumb, poster_url: fav.dataset.poster, src: fav.dataset.src });
+    fav.classList.toggle("on", on);
     return;
   }
 
-  if (e.target.closest("#startBtn")) {
-    const list = state.episodes[state.server] && state.episodes[state.server].server_data;
-    if (list && list.length) selectEpisode(state.epIdx >= 0 ? state.epIdx : 0);
+  if (t.closest("#favBtn") && state.movie) {
+    const on = toggleFav(state.movie);
+    const b = document.getElementById("favBtn");
+    b.classList.toggle("on", on);
     return;
   }
 
-  if (e.target.closest("#favBtn")) {
-    const m = state.movie;
-    let list = favs();
-    if (isFav(m.slug)) list = list.filter(f => f.slug !== m.slug);
-    else list.unshift({ slug: m.slug, name: m.name, poster_url: m.poster_url, thumb_url: m.thumb_url });
-    saveFavs(list);
-    const btn = document.getElementById("favBtn");
-    const on = isFav(m.slug);
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", on);
-    btn.querySelector("span").textContent = on ? "Đã theo dõi" : "Theo dõi";
-    return;
-  }
-
-  if (e.target.closest("#descBtn")) {
-    const p = document.getElementById("desc");
-    const open = p.classList.toggle("open");
-    e.target.textContent = open ? "Thu gọn" : "Xem thêm";
-    return;
-  }
-
-  if (e.target.closest("#shareBtn")) {
-    if (navigator.share) navigator.share({ title: state.movie && state.movie.name, url: location.href }).catch(() => {});
+  if (t.closest("#shareBtn")) {
+    const title = state.movie ? state.movie.name : "FANIME";
+    if (navigator.share) navigator.share({ title, url: location.href }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(location.href).catch(() => {});
     return;
   }
+
+  if (t.closest("#bigPlay") || t.closest("#playBtn")) { playCurrent(); return; }
+
+  const ep = t.closest("[data-ep]");
+  if (ep) { selectEpisode(+ep.dataset.ep); return; }
+
+  const server = t.closest("[data-server]");
+  if (server) { state.server = +server.dataset.server; state.epIdx = -1; renderEpisodes(); return; }
+
+  if (t.closest("#descBtn")) {
+    const p = document.getElementById("desc");
+    const open = p.classList.toggle("open");
+    t.closest("#descBtn").textContent = open ? "Thu gọn" : "Xem thêm";
+    return;
+  }
+
+  if (t.closest("#clearData")) { clearLocalLists(); viewAccount("tai-khoan"); return; }
+
+  if (t.closest("#syncBtn")) {
+    state.authMsg = "";
+    syncDown().then(() => viewAccount("tai-khoan")).catch(e => { state.authMsg = e.message; viewAccount("tai-khoan"); });
+    return;
+  }
+
+  if (t.closest("#logoutBtn")) {
+    saveSession(null);
+    clearLocalLists();
+    state.authMsg = "";
+    viewAccount("tai-khoan");
+    return;
+  }
+
+  const am = t.closest("[data-auth-mode]");
+  if (am) { state.authMode = am.dataset.authMode; state.authMsg = ""; viewAccount("tai-khoan"); return; }
+
+  const card = t.closest("[data-slug]");
+  if (card) { location.hash = "#/phim/" + card.dataset.slug + "?s=" + (card.dataset.src || state.source); return; }
 });
 
 document.addEventListener("submit", e => {
-  if (e.target.id === "sf") return; // handled in viewSearch
+  if (e.target.id === "authForm") { e.preventDefault(); submitAuth(e.target); return; }
+  if (e.target.id !== "sf") return;
+  e.preventDefault();
+  const v = document.getElementById("sq").value.trim();
+  location.hash = v ? "#/duyet?q=" + encodeURIComponent(v) : "#/duyet";
 });
 
 window.addEventListener("hashchange", route);
+if (session()) syncDown().catch(() => {});
 route();
 </script>
 </body>
