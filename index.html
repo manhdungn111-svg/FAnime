@@ -145,6 +145,19 @@
     background: var(--card-2); padding: 0 14px 0 40px; font-size: 15px;
   }
   .search input::placeholder { color: var(--muted); }
+  .sugg {
+    position: absolute; left: 0; right: 0; top: 48px; z-index: 50; padding: 6px;
+    background: #141414; border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.7);
+    max-height: 70vh; overflow-y: auto;
+  }
+  .sugg[hidden] { display: none; }
+  .sugg-row { display: flex; align-items: center; gap: 12px; padding: 7px; border-radius: 8px; cursor: pointer; }
+  .sugg-row:hover, .sugg-row:active { background: var(--card-2); }
+  .sugg-row img { width: 42px; height: 60px; object-fit: cover; border-radius: 6px; background: var(--card-2); flex: 0 0 42px; }
+  .sugg-row b { display: block; font-size: 14px; line-height: 1.3; font-weight: 600; }
+  .sugg-row small { color: var(--muted); font-size: 12px; }
+  .sugg-note { padding: 14px; text-align: center; color: var(--muted); font-size: 13px; }
+  .sugg-more { display: block; padding: 11px; text-align: center; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
 
   .status { color: var(--muted); text-align: center; padding: 48px 16px; font-size: 14px; }
   .error { margin: 14px; padding: 14px; border-radius: 10px; background: #231212; color: #ff9b86; font-size: 14px; }
@@ -253,6 +266,7 @@
 
 <nav class="bn" aria-label="Điều hướng">
   <button data-nav="home"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Trang chủ</button>
+  <button data-nav="anime"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l3-4h3l-3 4M9 7l3-4h3l-3 4M15 7l3-4h3l-3 4"/></svg>Hoạt hình</button>
   <button data-nav="browse"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Duyệt</button>
   <button data-nav="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Tài khoản</button>
 </nav>
@@ -276,7 +290,8 @@ const ICON = {
 const SOURCES = {
   kkphim: {
     label: "KKPhim",
-    list: page => `${API}/v1/api/danh-sach/hoat-hinh?page=${page}`,
+    list: page => `${API}/danh-sach/phim-moi-cap-nhat?page=${page}`,
+    listCat: page => `${API}/v1/api/danh-sach/hoat-hinh?page=${page}`,
     search: q => `${API}/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=30`,
     detail: slug => `${API}/phim/${encodeURIComponent(slug)}`,
     parseList: d => d.items || (d.data && d.data.items) || [],
@@ -285,7 +300,8 @@ const SOURCES = {
   },
   nguonc: {
     label: "NguonC",
-    list: page => `https://phim.nguonc.com/api/films/the-loai/hoat-hinh?page=${page}`,
+    list: page => `https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=${page}`,
+    listCat: page => `https://phim.nguonc.com/api/films/the-loai/hoat-hinh?page=${page}`,
     search: q => `https://phim.nguonc.com/api/films/search?keyword=${encodeURIComponent(q)}`,
     detail: slug => `https://phim.nguonc.com/api/film/${encodeURIComponent(slug)}`,
     parseList: d => d.items || (d.data && d.data.items) || [],
@@ -366,10 +382,10 @@ function errorBox(msg) { return `<div class="error">${esc(msg)}</div>`; }
 function bar(title, right = "") {
   return `<header class="top"><h1>${esc(title)}</h1>${right}</header>`;
 }
-function homeBar() {
+function homeBar(title = "FANIME") {
   return `<header class="top">
     <div class="logo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></div>
-    <h1>FANIME</h1>
+    <h1>${esc(title)}</h1>
     <button class="ib right" data-go="#/duyet" aria-label="Tìm kiếm">${ICON.search}</button>
   </header>`;
 }
@@ -431,11 +447,12 @@ function skeletonCards(n, kind) {
 }
 
 /* ---------- Trang chủ ---------- */
-async function loadPage(page) {
+async function loadPage(page, cat = "all") {
   return fromSources(async k => {
     const S = SOURCES[k];
-    const items = S.parseList(await getJSON(S.list(page)));
-    return (S.trust ? items : items.filter(isAnimation)).map(m => ({ ...m, src: k }));
+    const url = cat === "hoat-hinh" && S.listCat ? S.listCat(page) : S.list(page);
+    const items = S.parseList(await getJSON(url));
+    return items.map(m => ({ ...m, src: k }));
   });
 }
 
@@ -496,8 +513,9 @@ function initHero() {
   }, 6000);
 }
 
-async function viewHome() {
-  app.innerHTML = `<div class="view">${homeBar()}
+async function viewHome(cat = "all") {
+  const title = cat === "hoat-hinh" ? "Hoạt hình" : "FANIME";
+  app.innerHTML = `<div class="view">${homeBar(title)}
     <div class="hero"><div class="sk" style="height:460px;border-radius:0"></div></div>
     <div class="row"><h3><span class="sk" style="display:inline-block;width:140px;height:16px"></span></h3>
       <div class="rail">${skeletonCards(4, "wide")}</div></div>
@@ -505,18 +523,59 @@ async function viewHome() {
       <div class="rail">${skeletonCards(5, "poster")}</div></div>
   </div>`;
   try {
-    const [p1, p2] = await Promise.all([loadPage(1), loadPage(2)]);
-    app.innerHTML = `<div class="view">${homeBar()}
+    const [p1, p2] = await Promise.all([loadPage(1, cat), loadPage(2, cat)]);
+    app.innerHTML = `<div class="view">${homeBar(title)}
       ${heroHTML(p1.slice(0, 5))}
       ${railHTML("Mới cập nhật", p1.slice(5), "wide")}
-      ${railHTML("Hoạt hình đề xuất", p2, "poster")}
+      ${railHTML("Đề xuất", p2, "poster")}
       <div style="height:12px"></div>
     </div>`;
     initHero();
   } catch (e) {
-    app.innerHTML = `<div class="view">${homeBar()}${errorBox("Không tải được phim. " + e.message)}</div>`;
+    app.innerHTML = `<div class="view">${homeBar(title)}${errorBox("Không tải được phim. " + e.message)}</div>`;
   }
 }
+
+/* ---------- Gợi ý tìm kiếm ---------- */
+let suggTimer = null, suggSeq = 0;
+function hideSugg() {
+  const b = document.getElementById("sugg");
+  if (b) { b.hidden = true; b.innerHTML = ""; }
+}
+async function searchAll(q) {
+  return fromSources(async k => {
+    const S = SOURCES[k];
+    const items = S.parseList(await getJSON(S.search(q)));
+    return items.map(m => ({ ...m, src: k }));
+  });
+}
+function showSuggestions(q) {
+  const box = document.getElementById("sugg");
+  if (!box) return;
+  const seq = ++suggSeq;
+  box.hidden = false;
+  box.innerHTML = `<div class="sugg-note">Đang tìm...</div>`;
+  searchAll(q).then(items => {
+    if (seq !== suggSeq) return;
+    const top = items.slice(0, 6);
+    box.innerHTML = top.length
+      ? top.map(m => `<div class="sugg-row" data-slug="${attr(m.slug)}" data-src="${attr(m.src)}">
+          <img src="${attr(imgUrl(m.thumb_url || m.poster_url))}" alt="" referrerpolicy="no-referrer" />
+          <div><b>${esc(m.name)}</b><small>${esc(m.year || "")}${m.episode_current ? " · " + esc(m.episode_current) : ""}</small></div>
+        </div>`).join("") + `<a class="sugg-more" data-go="#/duyet?q=${encodeURIComponent(q)}">Xem tất cả kết quả</a>`
+      : `<div class="sugg-note">Không tìm thấy phim nào</div>`;
+  }).catch(() => {
+    if (seq === suggSeq) box.innerHTML = `<div class="sugg-note">Không tải được gợi ý</div>`;
+  });
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "sq") return;
+  clearTimeout(suggTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) { suggSeq++; hideSugg(); return; }
+  suggTimer = setTimeout(() => showSuggestions(q), 300);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideSugg(); });
 
 /* ---------- Duyệt / tìm kiếm ---------- */
 function viewBrowse(q) {
@@ -524,7 +583,8 @@ function viewBrowse(q) {
   state.bpage = 1;
   app.innerHTML = `<div class="view">${bar("Duyệt")}
     <form class="search" id="sf">${ICON.search}
-      <input id="sq" type="search" placeholder="Tìm phim hoạt hình..." value="${attr(q)}" autocomplete="off" />
+      <input id="sq" type="search" placeholder="Tìm phim..." value="${attr(q)}" autocomplete="off" />
+      <div class="sugg" id="sugg" hidden></div>
     </form>
     <div id="bres"><div class="grid">${skeletonCards(9, "poster")}</div></div>
   </div>`;
@@ -537,7 +597,7 @@ async function fetchBrowse() {
     return fromSources(async k => {
       const S = SOURCES[k];
       const items = S.parseList(await getJSON(S.search(q)));
-      return items.filter(isAnimation).map(m => ({ ...m, src: k }));
+      return items.map(m => ({ ...m, src: k }));
     });
   }
   return loadPage(state.bpage);
@@ -910,16 +970,18 @@ function route() {
   if (h.startsWith("#/duyet")) { setTab("browse"); return viewBrowse(qs.get("q") || ""); }
   if (h.startsWith("#/danh-sach")) { location.hash = "#/tai-khoan?v=yeu-thich"; return; }
   if (h.startsWith("#/tai-khoan")) { setTab("settings"); return viewAccount(qs.get("v") || "tai-khoan"); }
+  if (h.startsWith("#/hoat-hinh")) { setTab("anime"); document.title = "Hoạt hình · FANIME"; return viewHome("hoat-hinh"); }
   setTab("home");
   document.title = "FANIME";
-  return viewHome();
+  return viewHome("all");
 }
 
 /* ---------- Sự kiện ---------- */
-const NAV = { home: "#/", browse: "#/duyet", lists: "#/danh-sach", settings: "#/tai-khoan" };
+const NAV = { home: "#/", anime: "#/hoat-hinh", browse: "#/duyet", lists: "#/danh-sach", settings: "#/tai-khoan" };
 
 document.addEventListener("click", e => {
   const t = e.target;
+  if (!t.closest(".search")) hideSugg();
   const nav = t.closest("[data-nav]");
   if (nav) { location.hash = NAV[nav.dataset.nav]; return; }
 
